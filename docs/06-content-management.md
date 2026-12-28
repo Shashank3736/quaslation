@@ -181,21 +181,22 @@ export class KakuyomuFetcher {
   async fetchNovel(url: string): Promise<NovelData> {
     const response = await fetch(url);
     const html = await response.text();
-    const $ = cheerio.load(html);
+    const root = parse(html);
     
     return {
-      title: $('.novel-title').text().trim(),
-      description: $('.novel-description').text().trim(),
-      chapters: await this.fetchChapters($),
+      title: root.querySelector('.novel-title')?.textContent.trim() || '',
+      description: root.querySelector('.novel-description')?.textContent.trim() || '',
+      chapters: await this.fetchChapters(root),
     };
   }
   
-  private async fetchChapters($: CheerioAPI): Promise<ChapterData[]> {
-    const chapterLinks = $('.chapter-link').toArray();
+  private async fetchChapters(root: HTMLElement): Promise<ChapterData[]> {
+    const chapterLinks = root.querySelectorAll('.chapter-link');
     const chapters: ChapterData[] = [];
     
     for (const link of chapterLinks) {
-      const chapterUrl = $(link).attr('href');
+      const chapterUrl = link.getAttribute('href');
+      if (!chapterUrl) continue;
       const chapterData = await this.fetchChapter(chapterUrl);
       chapters.push(chapterData);
     }

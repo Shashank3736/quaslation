@@ -28,7 +28,7 @@ const MESSAGE = {
 export default function RestrictedContent({ children, type="login", nextPath }: { children: ReactNode, type?: "login" | "premium" | "upcoming", nextPath?: string }) {
   return (
     <div className="flex relative flex-col bg-background">
-      <div className="mx-auto absolute text-center backdrop-blur-sm h-full w-full flex flex-col items-center justify-center z-10">
+      <div className="mx-auto absolute text-center backdrop-blur-xs h-full w-full flex flex-col items-center justify-center z-10">
         {/* Premium lock indicator with neobrutalism styling */}
         <div className="bg-brutal-pink border-brutal border-black dark:border-white rounded-lg shadow-brutal-lg px-4 py-2 text-sm font-bold text-white">
           Restricted Content

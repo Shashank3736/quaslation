@@ -25,7 +25,7 @@ A powerful CLI tool for translating web novels from Japanese to English using Go
 
 ## Installation
 
-1. Ensure you have Node.js 18+ installed
+1. Ensure you have Node.js 26+ installed
 2. Install dependencies:
    ```bash
    npm install

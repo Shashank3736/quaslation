@@ -9,8 +9,8 @@ This document outlines the development workflow, local setup procedures, testing
 ### Prerequisites
 ```bash
 # Required software versions
-Node.js: 20.x or higher
-npm: 10.x or higher
+Node.js: 26.x or higher
+npm: 11.x or higher
 PostgreSQL: 14.x or higher (local) or Neon (cloud)
 Git: 2.30 or higher
 ```

@@ -43,7 +43,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap rounded-lg border-brutal-mobile md:border-brutal border-transparent px-2 py-1 gap-1.5 text-sm font-bold ring-offset-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-brutal-cyan data-[state=active]:text-black data-[state=active]:border-black dark:data-[state=active]:border-white data-[state=active]:shadow-brutal-mobile-cyan md:data-[state=active]:shadow-brutal-cyan hover:bg-brutal-yellow/50",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-lg border-brutal-mobile md:border-brutal border-transparent px-2 py-1 gap-1.5 text-sm font-bold ring-offset-white transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-brutal-cyan data-[state=active]:text-black data-[state=active]:border-black dark:data-[state=active]:border-white data-[state=active]:shadow-brutal-mobile-cyan md:data-[state=active]:shadow-brutal-cyan hover:bg-brutal-yellow/50",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ function TabsContent({
     <TabsPrimitive.Content
       data-slot="tabs-content"
       className={cn(
-        "mt-2 ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:ring-offset-2",
+        "mt-2 ring-offset-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:ring-offset-2",
         className,
       )}
       {...props}

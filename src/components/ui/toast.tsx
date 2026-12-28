@@ -64,7 +64,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      "inline-flex h-8 shrink-0 items-center justify-center rounded-md border-2 border-black dark:border-white bg-brutal-yellow px-3 text-sm font-bold uppercase shadow-brutal-sm transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal focus:outline-none focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:bg-brutal-orange group-[.destructive]:hover:shadow-[4px_4px_0px_0px_#FF8C42]",
+      "inline-flex h-8 shrink-0 items-center justify-center rounded-md border-2 border-black dark:border-white bg-brutal-yellow px-3 text-sm font-bold uppercase shadow-brutal-sm transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal focus:outline-hidden focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 group-[.destructive]:bg-brutal-orange group-[.destructive]:hover:shadow-[4px_4px_0px_0px_#FF8C42]",
       className
     )}
     {...props}
@@ -79,7 +79,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1 text-foreground border-2 border-black dark:border-white bg-background opacity-0 transition-all hover:bg-brutal-pink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-sm focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-brutal-blue group-hover:opacity-100",
+      "absolute right-2 top-2 rounded-md p-1 text-foreground border-2 border-black dark:border-white bg-background opacity-0 transition-all hover:bg-brutal-pink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-sm focus:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-brutal-blue group-hover:opacity-100",
       className
     )}
     toast-close=""

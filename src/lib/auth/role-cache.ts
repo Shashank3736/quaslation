@@ -1,13 +1,16 @@
 import "server-only";
+import { Redis } from "@upstash/redis";
 import { db } from "../db";
 import { profile as profileTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 
-// Conditionally import KV only if environment variables are set
-let kv: any = null;
-if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-  kv = require("@vercel/kv").kv;
-}
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+
+// Only create the client when Redis is configured; otherwise fall back to Postgres.
+const redis = redisUrl && redisToken
+  ? new Redis({ url: redisUrl, token: redisToken })
+  : null;
 
 /**
  * Direct database query for a user role using the Supabase auth user ID.
@@ -64,16 +67,16 @@ function getRoleCacheKey(userId: string): string {
 }
 
 /**
- * KV-based role cache implementation
+ * Redis-based role cache implementation
  */
 export const roleCache: RoleCache = {
   async get(userId: string): Promise<string | null> {
-    if (!kv) {
+    if (!redis) {
       return null; // No cache available, will fall back to database
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      const cachedRole = await kv.get(cacheKey) as string | null;
+      const cachedRole = await redis.get<string>(cacheKey);
       return cachedRole;
     } catch (error) {
       console.error("Role cache get error:", error);
@@ -83,12 +86,12 @@ export const roleCache: RoleCache = {
   },
 
   async set(userId: string, role: string, ttl: number = DEFAULT_ROLE_CACHE_TTL): Promise<void> {
-    if (!kv) {
+    if (!redis) {
       return; // No cache available, skip silently
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      await kv.set(cacheKey, role, { ex: ttl });
+      await redis.set(cacheKey, role, { ex: ttl });
     } catch (error) {
       console.error("Role cache set error:", error);
       // Don't throw error - cache failures should not break the application
@@ -96,12 +99,12 @@ export const roleCache: RoleCache = {
   },
 
   async invalidate(userId: string): Promise<void> {
-    if (!kv) {
+    if (!redis) {
       return; // No cache available, skip silently
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      await kv.del(cacheKey);
+      await redis.del(cacheKey);
     } catch (error) {
       console.error("Role cache invalidate error:", error);
       // Don't throw error - cache failures should not break the application

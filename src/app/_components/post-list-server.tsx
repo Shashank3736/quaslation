@@ -25,7 +25,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
       <p className="mb-2">
         {shortifyString(chapter.description, 255)}
         <Link 
-          className="text-brutal-blue font-bold hover:underline focus:outline-none focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2" 
+          className="text-brutal-blue font-bold hover:underline focus:outline-hidden focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2"
           href={`/novels/${chapter.novel.slug}/${chapter.slug}`}
           aria-label={`Read more about Chapter ${chapter.number}: ${chapter.title}`}
         > 
@@ -36,7 +36,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
     <CardFooter className="flex justify-between">
       <Muted>
         <Link 
-          className="hover:underline focus:outline-none focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2" 
+          className="hover:underline focus:outline-hidden focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2"
           href={`/novels/${chapter.novel.slug}`} 
           title={chapter.novel.title}
           aria-label={`View novel: ${chapter.novel.title}`}

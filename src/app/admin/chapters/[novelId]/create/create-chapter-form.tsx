@@ -24,9 +24,9 @@ import { markdownToHtml } from '@/lib/utils';
 
 export const createChapterFormSchema = z.object({
   title: z.string(),
-  serial: z.coerce.number(),
-  number: z.coerce.number(),
-  volume: z.coerce.number(),
+  serial: z.coerce.number<number>(),
+  number: z.coerce.number<number>(),
+  volume: z.coerce.number<number>(),
   content: z.string()
 })
 

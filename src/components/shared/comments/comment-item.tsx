@@ -177,7 +177,7 @@ export function CommentItem({
       <Card className="p-4 hover:shadow-md transition-shadow">
         <div className="flex gap-3 sm:gap-4">
           {/* User Avatar */}
-          <div className="flex-shrink-0">
+          <div className="shrink-0">
             <Image
               src={comment.user.imageUrl}
               alt={getUserDisplayName()}

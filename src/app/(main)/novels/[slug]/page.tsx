@@ -113,7 +113,7 @@ export default async function NovelPage({ params }: { params: Promise<{ slug: st
       <div className='mb-8'>
         <div className='flex flex-col lg:flex-row items-center gap-8'>
           {/* Cover Image */}
-          <div className='flex-shrink-0'>
+          <div className='shrink-0'>
             <div className='relative group'>
               <Image
                 alt='thumbnail'
@@ -122,12 +122,12 @@ export default async function NovelPage({ params }: { params: Promise<{ slug: st
                 width={400}
                 height={600}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent rounded-2xl"></div>
+              <div className="absolute inset-0 bg-linear-to-t from-black/20 to-transparent rounded-2xl"></div>
             </div>
           </div>
 
           {/* Info Panel */}
-          <div className='flex-grow max-w-2xl'>
+          <div className='grow max-w-2xl'>
             <Card className="glass">
               <CardHeader className="pb-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

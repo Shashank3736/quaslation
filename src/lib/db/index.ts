@@ -38,6 +38,6 @@ function buildConnectionOptions(rawUrl: string) {
 }
 
 const { url, options } = buildConnectionOptions(connectionString);
-const client = postgres(url, options);
+export const dbClient = postgres(url, options);
 
-export const db = drizzle(client, { schema: { ...schema, ...relation } });
+export const db = drizzle(dbClient, { schema: { ...schema, ...relation } });

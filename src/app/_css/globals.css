@@ -1,7 +1,79 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@plugin "@tailwindcss/typography";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --color-brutal-yellow: #FFD93D;
+  --color-brutal-pink: #FF6B9D;
+  --color-brutal-cyan: #6BCF7F;
+  --color-brutal-purple: #C996FF;
+  --color-brutal-orange: #FF8C42;
+  --color-brutal-blue: #4D96FF;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+
+  --shadow-brutal-sm: 2px 2px 0 0 #000;
+  --shadow-brutal: 4px 4px 0 0 #000;
+  --shadow-brutal-lg: 6px 6px 0 0 #000;
+  --shadow-brutal-xl: 8px 8px 0 0 #000;
+  --shadow-brutal-yellow: 4px 4px 0 0 #FFD93D;
+  --shadow-brutal-pink: 4px 4px 0 0 #FF6B9D;
+  --shadow-brutal-cyan: 4px 4px 0 0 #6BCF7F;
+  --shadow-brutal-purple: 4px 4px 0 0 #C996FF;
+  --shadow-brutal-mobile: 2px 2px 0 0 #000;
+  --shadow-brutal-mobile-yellow: 2px 2px 0 0 #FFD93D;
+  --shadow-brutal-mobile-pink: 2px 2px 0 0 #FF6B9D;
+  --shadow-brutal-mobile-cyan: 2px 2px 0 0 #6BCF7F;
+  --shadow-brutal-mobile-purple: 2px 2px 0 0 #C996FF;
+  --shadow-brutal-sm-dark: 2px 2px 0 0 #fff;
+  --shadow-brutal-dark: 4px 4px 0 0 #fff;
+  --shadow-brutal-lg-dark: 6px 6px 0 0 #fff;
+  --shadow-brutal-xl-dark: 8px 8px 0 0 #fff;
+  --shadow-brutal-mobile-dark: 2px 2px 0 0 #fff;
+
+  --breakpoint-2xl: 1400px;
+}
+
+@utility border-brutal {
+  border-width: 3px;
+}
+
+@utility border-brutal-lg {
+  border-width: 4px;
+}
+
+@utility border-brutal-mobile {
+  border-width: 2px;
+}
+
+@utility container {
+  margin-inline: auto;
+  padding-inline: 2rem;
+}
 
 @layer base {
   :root {

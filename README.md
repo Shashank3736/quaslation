@@ -1,10 +1,10 @@
 # Quaslation
 
-![Version](https://img.shields.io/badge/version-3.0.2-blue)
+![Version](https://img.shields.io/badge/version-3.1.0-blue)
 
 Evidence-based technical overview and setup guide for the Quaslation web application.
 
-- Version: 3.0.2 from [package.json](package.json)
+- Version: 3.1.0 from [package.json](package.json)
 - Maturity: Active development with semantic versioning and detailed changelog entries ([CHANGELOG.md](CHANGELOG.md))
 - CI: GitHub Actions build workflow present ([.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml))
 
@@ -73,8 +73,8 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
 
 ## Architecture overview
 - Platform and frameworks
-  - Next.js 16 App Router with React 19.2 and TypeScript
-  - Styling: Tailwind CSS with typography plugin and animations
+  - Next.js 16.5 App Router with React 19.3, TypeScript 7.1, and Tailwind CSS 4
+  - Styling: Tailwind CSS 4 (CSS-first theme in `src/app/_css/globals.css`) with typography plugin and animations
   - UI primitives: Radix UI and components under [src/components/ui](src/components/ui)
 - Persistence and ORM
   - Supabase PostgreSQL with Drizzle ORM; schema in [schema.ts](src/lib/db/schema.ts) and relations in [relations.ts](src/lib/db/relations.ts)
@@ -214,7 +214,7 @@ erDiagram
 The development workflow uses a dedicated Supabase cloud project. Docker is not required.
 
 Prerequisites
-- Node.js 20.x (CI uses Node 20 in [.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml)). A `.node-version` file is included for `fnm`; run `fnm use` before npm commands.
+- Node.js 26.x (`.node-version` pins 26.13.1; `engines.node` requires `26.x`; CI reads `.node-version`). A `.node-version` file is included for `fnm`; run `fnm use` before npm commands.
 - Supabase CLI (`supabase --version`)
 - Access to a dedicated Supabase development project (do not point local development at production)
 
@@ -275,6 +275,7 @@ Database schema and migration commands
 
 ## Production and deployment
 - Runtime DB access uses `postgres` via [index.ts](src/lib/db/index.ts) with verified TLS against Supabase. `@vercel/analytics` is enabled.
+- Runtime: Vercel selects Node.js 26 from `engines.node` in [package.json](package.json). CI uses the exact `.node-version` patch release.
 - Set `POSTGRES_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the deployment environment. Keep `.env.local` and all server secrets out of version control.
 - Images remotePatterns whitelist Supabase-hosted images in [next.config.mjs](next.config.mjs).
 - Before pointing any deployment at an older Clerk-backed database, review the profile migration in [0006_supabase_auth_profiles.sql](src/lib/db/0006_supabase_auth_profiles.sql): it preserves legacy `User` rows in `Profile` but production user accounts must be recreated in Supabase Auth.
@@ -322,7 +323,7 @@ Defined in [.env.example](.env.example) and referenced in code
 - Community and support
   - `DISCORD_WEBHOOK_URL`, `DISCORD_WEBHOOK_SUPPORT_URL`
 - Caching (optional)
-  - `KV_REST_API_URL`, `KV_REST_API_TOKEN` - Upstash/Vercel KV cache for role lookups; falls back to direct DB queries when unset
+  - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` - Upstash Redis cache for role lookups; legacy `KV_REST_API_URL`/`KV_REST_API_TOKEN` names are also accepted. Falls back to direct DB queries when unset
 - AI integrations
   - `GEMINI_API_KEY` used by `scripts/gemini/main.ts`
   - `GRADIO_API_URL` used by translation helpers and admin translate actions
@@ -339,7 +340,7 @@ Defined in [.env.example](.env.example) and referenced in code
   ```
 
 ## CI/CD
-- Build verification in GitHub Actions: [.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml) uses Node 20, restores Next cache, and runs build.
+- Verification in GitHub Actions: [.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml) uses Node 26, restores the Next cache, and runs lint, type-check, a database schema push, and the production build.
 - No coverage or deploy workflows present in repo; badges intentionally omitted.
 
 ## Observability and analytics

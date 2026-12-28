@@ -29,7 +29,7 @@ export default async function MainLayout({
             : null
         }
       />
-      <main className="flex-grow mx-4">{children}</main>
+      <main className="grow mx-4">{children}</main>
       <FooterComponent />
     </div>
   );

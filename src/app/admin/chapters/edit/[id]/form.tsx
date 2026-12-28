@@ -25,9 +25,9 @@ export const formSchema = z.object({
   content: z.string().min(1, {
     message: "Bro you need it fill it na."
   }),
-  serial: z.coerce.number(),
-  number: z.coerce.number(),
-  volume: z.coerce.number(),
+  serial: z.coerce.number<number>(),
+  number: z.coerce.number<number>(),
+  volume: z.coerce.number<number>(),
 });
 
 export const EditChapterForm = ({ data }:{ data: Awaited<ReturnType<typeof getChapter>>}) => {

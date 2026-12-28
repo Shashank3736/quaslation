@@ -12,13 +12,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
+const subscribeToClient = () => () => {}
+
 export function ModeToggle({ showTheme=false }) {
   const { setTheme, theme } = useTheme()
-  const [client, setClient] = React.useState(false)
-
-  React.useEffect(() => {
-    setClient(true)
-  },[])
+  const client = React.useSyncExternalStore(subscribeToClient, () => true, () => false)
 
   return (
     <DropdownMenu>

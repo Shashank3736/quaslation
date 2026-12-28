@@ -24,7 +24,7 @@ import AutoResizeTextarea from '@/components/auto-resize-textarea'
 export const createNovelSchema = z.object({
   title: z.string().min(2),
   description: z.string().min(2),
-  thumbnail: z.coerce.string().url().or(z.literal(""))
+  thumbnail: z.url().or(z.literal(""))
 });
 
 export default function CreateNovelForm() {

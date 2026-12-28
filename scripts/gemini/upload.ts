@@ -1,8 +1,6 @@
-import { db } from "@/lib/db";
-import { sql } from "@vercel/postgres";
 import { chapter as chapterTable, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText, slugify } from "@/lib/utils";
-import { config } from "dotenv";
+import dotenv from "dotenv";
 import { and, eq } from "drizzle-orm";
 import fs from "fs/promises";
 import matter from "gray-matter";
@@ -10,7 +8,9 @@ import { z } from "zod";
 import { randomBytes } from "crypto";
 const path = require("path");
 
-config({ path: '.env.local' });
+dotenv.config({ path: '.env.local' });
+
+const { db, dbClient } = require("@/lib/db") as typeof import("@/lib/db");
 
 const frontmatterSchema = z.object({
   chapter: z.number(),
@@ -352,7 +352,7 @@ if (require.main === module) {
     })
     .finally(async () => {
       try {
-        await sql.end();
+        await dbClient.end({ timeout: 5 });
         console.log('🔌 Database connection closed.');
       } catch (error) {
         console.warn('⚠️  Warning: Could not close database connection gracefully');

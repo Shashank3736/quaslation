@@ -21,7 +21,7 @@ import { toast } from '@/components/ui/use-toast';
 import { createVolume } from './actions'
 
 const createVolumeFormSchema = z.object({
-  number: z.coerce.number(),
+  number: z.coerce.number<number>(),
   title: z.string().optional(),
   novelId: z.number(),
 })
