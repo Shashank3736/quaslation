@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import { createChapterFormSchema } from "./create-chapter-form"
+import { requireAdminProfile } from "@/lib/auth/server"
 import { db } from "@/lib/db"
 import { chapter as chapterTable, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema"
 import { markdownToHtml, markdownToText, slugify } from "@/lib/utils"
@@ -10,6 +11,7 @@ import { revalidatePath } from "next/cache"
 import { randomBytes } from "crypto"
 
 export const createChapter = async (novelId:number, values: z.infer<typeof createChapterFormSchema>) => {
+  await requireAdminProfile()
   try {
     const content = await db.insert(richTextTable).values({
       markdown: values.content,

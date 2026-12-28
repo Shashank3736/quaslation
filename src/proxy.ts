@@ -61,6 +61,11 @@ export default async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Always run for admin routes, even when a dynamic segment looks like a
+    // static file (e.g. /admin/chapters/edit/1.png), so the extension
+    // exclusion below cannot bypass auth.
+    "/admin",
+    "/admin/:path*",
     // Skip Next.js internals and static files unless they appear in search params.
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     // Always run for API routes.

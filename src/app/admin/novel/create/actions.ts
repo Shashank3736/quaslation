@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { createNovelSchema } from "./create-novel-form";
+import { requireAdminProfile } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { novel as novelTable, richText as richTextTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText, slugify } from "@/lib/utils";
@@ -10,6 +11,7 @@ import { updateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache";
 
 export async function createNovel(values: z.infer<typeof createNovelSchema>):Promise<{ slug: string | false }> {
+  await requireAdminProfile();
   const richTextData = await db.insert(richTextTable).values({
     markdown: values.description,
     text: await markdownToText(values.description),

@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 import H1 from "@/components/typography/h1";
 import { Separator } from "@/components/ui/separator";
-import { getCurrentUser } from "@/lib/auth/server";
+import { getAdminProfile } from "@/lib/auth/server";
 import { getAllCommentsAdmin } from "./actions";
 import { CommentTable } from "./_components/comment-table";
 
 export default async function AdminCommentsPage() {
-  const user = await getCurrentUser();
+  const admin = await getAdminProfile();
 
-  if (!user) {
-    redirect("/auth/sign-in?next=/admin/comments");
+  if (!admin) {
+    redirect("/");
   }
 
   const comments = await getAllCommentsAdmin();

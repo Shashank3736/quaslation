@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { editNovelSchema } from "./edit-novel-form";
+import { requireAdminProfile } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { richText, novel as novelTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText } from "@/lib/utils";
@@ -10,6 +11,7 @@ import { updateTag } from "next/cache";
 import { Novel } from "./server";
 
 export const updateNovel = async (values: z.infer<typeof editNovelSchema>, oldData: Novel) => {
+  await requireAdminProfile();
   try {
     if(oldData.richText.markdown !== values.description) {
       await db.update(richText).set({
