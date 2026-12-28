@@ -63,6 +63,6 @@ Output lands under `scripts/output/` (gitignored), with `.progress.json` files e
 
 ## Git / releases
 
-- Default branch is `master`; `development` is the integration branch. Feature branches use `feat/*`, `v<major>.x/*` style names.
+- Work only on the `v4` branch. Do not create feature branches, switch to `master`/`development`, or create worktrees on another branch unless the user explicitly instructs otherwise.
 - Commit messages follow Conventional Commits (`feat:`, `fix:`, `chore(scope):`).
 - Releases bump `version` in `package.json` and add a Keep-a-Changelog entry to `CHANGELOG.md`.
