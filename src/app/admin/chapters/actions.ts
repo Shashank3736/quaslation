@@ -1,10 +1,12 @@
 "use server";
 
+import { requireAdminProfile } from "@/lib/auth/server";
 import { freeChapters, getNovelLastChapter, publishChapters } from "@/lib/db/query";
 import { revalidatePath, updateTag } from "next/cache";
 import { postChapterDiscord } from "./server";
 
 export const freeChapter = async (novelId: number, serial: number, novelSlug: string) => {
+  await requireAdminProfile();
   const data = await freeChapters({ novelId, first: serial, last: serial });
   revalidatePath(`/admin/chapters/${novelId}`);
   updateTag("chapter");
@@ -18,6 +20,7 @@ export const freeChapter = async (novelId: number, serial: number, novelSlug: st
 }
 
 export const publish = async ({ novelId, serial, novelSlug }:{ novelId: number, serial: number, novelSlug: string }) => {
+  await requireAdminProfile();
   const previousChapter = await getNovelLastChapter(novelId);
   const data = await publishChapters({ novelId, serial });
   revalidatePath(`/admin/chapters/${novelId}`);
@@ -36,5 +39,6 @@ export const publish = async ({ novelId, serial, novelSlug }:{ novelId: number, 
 };
 
 export async function revalidate(slug: string) {
+  await requireAdminProfile();
   return updateTag(`chapter:update:${slug}`);
 }

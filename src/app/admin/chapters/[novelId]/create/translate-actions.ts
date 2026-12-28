@@ -1,8 +1,10 @@
 "use server"
 
+import { requireAdminProfile } from "@/lib/auth/server"
 import { Client } from "@gradio/client"
 
 export async function translateText(text: string):Promise<string> {
+  await requireAdminProfile()
   const client = await Client.connect(process.env.GRADIO_API_URL!);
   const result = await client.predict("/translate_text", { 		
       text, 		

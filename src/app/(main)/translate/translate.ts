@@ -1,8 +1,10 @@
 "use server"
 
+import { requireAdminProfile } from "@/lib/auth/server"
 import { Client } from "@gradio/client"
 
 export async function translateText(text: string, sourceLanguageName: string, targetLanguageName: string) {
+  await requireAdminProfile()
   try {
     if (!text.trim()) {
       throw new Error("Text is required")

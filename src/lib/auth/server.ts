@@ -33,3 +33,15 @@ export async function getAdminProfile(): Promise<CurrentProfile | null> {
   if (!current || current.role !== "ADMIN") return null;
   return current;
 }
+
+/**
+ * Ensure the caller is an authenticated admin. Throws otherwise.
+ * Use at the start of every admin server action and protected page.
+ */
+export async function requireAdminProfile(): Promise<CurrentProfile> {
+  const current = await getAdminProfile();
+  if (!current) {
+    throw new Error("Admin access required");
+  }
+  return current;
+}

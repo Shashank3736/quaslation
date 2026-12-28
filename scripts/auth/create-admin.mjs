@@ -170,6 +170,17 @@ async function main() {
       [userId, email, email.split("@")[0]]
     );
 
+    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+      try {
+        const { kv } = await import("@vercel/kv");
+        await kv.del(`role:${userId}`);
+      } catch (error) {
+        console.warn(
+          `Could not invalidate cached role for ${userId}: ${error.message}`
+        );
+      }
+    }
+
     console.log(
       JSON.stringify(
         {

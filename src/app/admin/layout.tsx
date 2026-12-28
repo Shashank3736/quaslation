@@ -1,10 +1,17 @@
 import { ModeToggle } from '@/components/system/dark-mode-button'
 import H2 from '@/components/typography/h2'
 import { Button } from '@/components/ui/button'
+import { getAdminProfile } from '@/lib/auth/server'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import React from 'react'
 
-const AdminLayout = ({ children }:{ children: React.ReactNode }) => {
+const AdminLayout = async ({ children }:{ children: React.ReactNode }) => {
+  const admin = await getAdminProfile()
+  if (!admin) {
+    redirect('/')
+  }
+
   return (
     <div className='flex h-screen w-screen p-4 bg-background bg-pattern bg-vignette'>
       <aside className='glass border border-white/15 p-8 mr-4 rounded-lg min-w-60 hidden md:flex flex-col justify-between'>

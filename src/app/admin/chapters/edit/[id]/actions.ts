@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAdminProfile } from "@/lib/auth/server";
 import { db } from "@/lib/db";
 import { chapter, chapter as chapterTable, novel as novelTable, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { z } from "zod";
 import { formSchema } from "./form";
 
 export const getChapter = async(id:number) => {
+  await requireAdminProfile();
   return (await db.select({
     id: chapterTable.number,
     slug: chapterTable.slug,
@@ -29,6 +31,7 @@ export const getChapter = async(id:number) => {
 }
 
 export const updateChapterContent = async(richTextId: number, values: z.infer<typeof formSchema>, chapterSlug: string) => {
+  await requireAdminProfile();
   const text = await markdownToText(values.content);
   const html = await markdownToHtml(values.content);
 

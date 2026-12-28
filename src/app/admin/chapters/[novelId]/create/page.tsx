@@ -1,4 +1,3 @@
-"use server"
 import H2 from '@/components/typography/h2'
 import { getLatestChapter } from '@/lib/db/query'
 import { notFound } from 'next/navigation'
