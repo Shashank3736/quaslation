@@ -17,6 +17,13 @@ interface Comment {
   isEdited: boolean;
   novelId: number;
   userId: string;
+  user: {
+    id: string;
+    username: string | null;
+    firstName: string | null;
+    lastName: string | null;
+    imageUrl: string;
+  };
 }
 
 interface CommentFormProps {

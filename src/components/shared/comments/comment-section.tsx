@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useUser } from "@clerk/nextjs";
 import { CommentForm } from "./comment-form";
 import { CommentList } from "./comment-list";
 import { SignInPrompt } from "./sign-in-prompt";
@@ -17,7 +16,7 @@ interface Comment {
   novelId: number;
   userId: string;
   user: {
-    clerkId: string;
+    id: string;
     username: string | null;
     firstName: string | null;
     lastName: string | null;
@@ -29,14 +28,15 @@ interface CommentSectionProps {
   novelId: number;
   novelSlug: string;
   chapterSlug: string;
+  currentUser?: { id: string } | null;
 }
 
 export function CommentSection({
   novelId,
   novelSlug,
   chapterSlug,
+  currentUser,
 }: CommentSectionProps) {
-  const { user, isLoaded } = useUser();
   const [comments, setComments] = useState<Comment[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,7 +52,7 @@ export function CommentSection({
           setIsAdmin(data.isAdmin);
         }
       } catch (error) {
-        console.error('Error fetching comments:', error);
+        console.error("Error fetching comments:", error);
       } finally {
         setIsLoading(false);
       }
@@ -60,27 +60,10 @@ export function CommentSection({
     fetchData();
   }, [novelId]);
 
-  // Handle successful comment creation by adding to state
-  const handleCommentSuccess = async (newComment: any) => {
-    // For newly created comments, we need to add user data
-    // The user data will be the current logged-in user
-    if (user) {
-      const enrichedComment: Comment = {
-        ...newComment,
-        user: {
-          clerkId: user.id,
-          username: user.username,
-          firstName: user.firstName,
-          lastName: user.lastName,
-          imageUrl: user.imageUrl,
-        },
-      };
-      // Add the new comment to the top of the list
-      setComments((prev) => [enrichedComment, ...prev]);
-    }
+  const handleCommentSuccess = (newComment: Comment) => {
+    setComments((prev) => [newComment, ...prev]);
   };
 
-  // Handle comment updates (edit/delete/hide) by updating state
   const handleCommentUpdate = (
     action: "edit" | "delete" | "hide",
     commentId: number,
@@ -88,14 +71,11 @@ export function CommentSection({
   ) => {
     setComments((prev) => {
       if (action === "delete") {
-        // Remove the comment from the list
         return prev.filter((c) => c.id !== commentId);
-      } else {
-        // Update the comment in the list
-        return prev.map((c) =>
-          c.id === commentId ? { ...c, ...updatedData } : c
-        );
       }
+      return prev.map((c) =>
+        c.id === commentId ? { ...c, ...updatedData } : c
+      );
     });
   };
 
@@ -107,11 +87,16 @@ export function CommentSection({
         </CardHeader>
         <CardContent className="space-y-6">
           {isLoading ? (
-            <div className="text-center py-4 text-muted-foreground" role="status" aria-live="polite">Loading comments...</div>
+            <div
+              className="text-center py-4 text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              Loading comments...
+            </div>
           ) : (
             <>
-              {/* Show comment form only for authenticated users */}
-              {isLoaded && user ? (
+              {currentUser ? (
                 <CommentForm
                   novelId={novelId}
                   novelSlug={novelSlug}
@@ -122,16 +107,15 @@ export function CommentSection({
                 <SignInPrompt />
               )}
 
-              {/* Divider between form and comments */}
               {comments.length > 0 && (
                 <div className="border-t border-border pt-6">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">
-                    {comments.length} {comments.length === 1 ? "Comment" : "Comments"}
+                    {comments.length}{" "}
+                    {comments.length === 1 ? "Comment" : "Comments"}
                   </h3>
-                  {/* Comment list */}
                   <CommentList
                     comments={comments}
-                    currentUserId={user?.id}
+                    currentUserId={currentUser?.id}
                     isAdmin={isAdmin}
                     novelSlug={novelSlug}
                     chapterSlug={chapterSlug}
@@ -140,11 +124,10 @@ export function CommentSection({
                 </div>
               )}
 
-              {/* Show comment list without divider when no comments */}
               {comments.length === 0 && (
                 <CommentList
                   comments={comments}
-                  currentUserId={user?.id}
+                  currentUserId={currentUser?.id}
                   isAdmin={isAdmin}
                   novelSlug={novelSlug}
                   chapterSlug={chapterSlug}

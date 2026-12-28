@@ -33,7 +33,7 @@ interface Comment {
   novelId: number;
   userId: string;
   user: {
-    clerkId: string;
+    id: string;
     username: string | null;
     firstName: string | null;
     lastName: string | null;

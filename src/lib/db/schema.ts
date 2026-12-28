@@ -12,7 +12,7 @@ export const prismaMigrations = pgTable("_prisma_migrations", {
 	rolledBackAt: timestamp("rolled_back_at", { withTimezone: true, mode: 'string' }),
 	startedAt: timestamp("started_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	appliedStepsCount: integer("applied_steps_count").default(0).notNull(),
-});
+}).enableRLS();
 
 export const volume = pgTable("Volume", {
 	id: serial("id").primaryKey().notNull(),
@@ -32,19 +32,31 @@ export const volume = pgTable("Volume", {
 			name: "Volume_novelId_fkey"
 		}).onUpdate("cascade").onDelete("restrict"),
 	}
-});
+}).enableRLS();
 
-export const user = pgTable("User", {
-	clerkId: text("clerkId").primaryKey().notNull(),
+export const profile = pgTable("Profile", {
+	id: text("id").primaryKey().notNull(),
+	email: text("email"),
 	role: role("role").default('MEMBER').notNull(),
-});
+	username: text("username"),
+	firstName: text("firstName"),
+	lastName: text("lastName"),
+	imageUrl: text("imageUrl"),
+	createdAt: timestamp("createdAt", { precision: 3 }).default(sql`CURRENT_TIMESTAMP`).notNull(),
+	updatedAt: timestamp("updatedAt", { precision: 3 }).defaultNow().notNull(),
+},
+(table) => {
+	return {
+		emailKey: uniqueIndex("Profile_email_key").using("btree", table.email.asc().nullsLast()),
+	}
+}).enableRLS();
 
 export const richText = pgTable("RichText", {
 	id: serial("id").primaryKey().notNull(),
 	text: text("text").notNull(),
 	html: text("html").notNull(),
 	markdown: text("markdown").notNull(),
-});
+}).enableRLS();
 
 export const novel = pgTable("Novel", {
 	id: serial("id").primaryKey().notNull(),
@@ -67,7 +79,7 @@ export const novel = pgTable("Novel", {
 			name: "Novel_richTextId_fkey"
 		}).onUpdate("cascade").onDelete("restrict"),
 	}
-});
+}).enableRLS();
 
 export const chapter = pgTable("Chapter", {
 	id: serial("id").primaryKey().notNull(),
@@ -108,7 +120,7 @@ export const chapter = pgTable("Chapter", {
 			name: "Chapter_volumeId_fkey"
 		}).onUpdate("cascade").onDelete("restrict"),
 	}
-});
+}).enableRLS();
 
 export const comment = pgTable("Comment", {
 	id: serial("id").primaryKey().notNull(),
@@ -132,8 +144,8 @@ export const comment = pgTable("Comment", {
 		}).onUpdate("cascade").onDelete("cascade"),
 		commentUserIdFkey: foreignKey({
 			columns: [table.userId],
-			foreignColumns: [user.clerkId],
+			foreignColumns: [profile.id],
 			name: "Comment_userId_fkey"
 		}).onUpdate("cascade").onDelete("cascade"),
 	}
-});
+}).enableRLS();

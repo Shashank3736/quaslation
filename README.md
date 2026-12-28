@@ -48,11 +48,11 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
   - Static sitemap: [sitemap()](src/app/sitemap.ts#L3)
   - RSS feed with ISR and tag-based revalidation: [GET()](src/app/rss.xml/route.ts#L47)
 - API routes
-  - Comments API: [route.ts](src/app/api/comments/route.ts) - GET endpoint with role-based filtering and Clerk user enrichment
+  - Comments API: [route.ts](src/app/api/comments/route.ts) - GET endpoint with role-based filtering and profile enrichment
   - User management: [src/app/api/users](src/app/api/users)
 - Authentication and session
-  - Clerk integration: [ClerkProvider](src/app/layout.tsx) within [RootLayout()](src/app/layout.tsx#L31)
-  - Sign in/up routes provided under [src/app/auth](src/app/auth)
+  - Supabase Auth email/password integration with cookie sessions refreshed in [proxy.ts](src/proxy.ts)
+  - Sign in/up, password reset, and auth callback routes under [src/app/auth](src/app/auth); profile management at `/user-profile`
 - Admin application
   - Admin index: [page.tsx](src/app/admin/page.tsx)
   - Chapters admin: [page.tsx](src/app/admin/chapters/page.tsx)
@@ -77,16 +77,15 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
   - Styling: Tailwind CSS with typography plugin and animations
   - UI primitives: Radix UI and components under [src/components/ui](src/components/ui)
 - Persistence and ORM
-  - PostgreSQL with Drizzle ORM; schema in [schema.ts](src/lib/db/schema.ts) and relations in [relations.ts](src/lib/db/relations.ts)
-  - Runtime driver uses @vercel/postgres via [index.ts](src/lib/db/index.ts); migration tooling via drizzle-kit configured in [drizzle.config.ts](drizzle.config.ts)
+  - Supabase PostgreSQL with Drizzle ORM; schema in [schema.ts](src/lib/db/schema.ts) and relations in [relations.ts](src/lib/db/relations.ts)
+  - Runtime driver uses `postgres` via [index.ts](src/lib/db/index.ts) with verified Supabase TLS; migration tooling via drizzle-kit configured in [drizzle.config.ts](drizzle.config.ts)
 - Authentication and authorization
-  - Clerk for auth with server/client components initialized in [RootLayout()](src/app/layout.tsx#L31)
-  - Role model via enum Role ADMIN/SUBSCRIBER/MEMBER in [schema.ts](src/lib/db/schema.ts)
-  - Helper for role retrieval [getUserRole()](src/lib/db/query.ts#L268)
+  - Supabase Auth (email/password) with cookie sessions via `@supabase/ssr`; browser/server helpers in [src/lib/supabase](src/lib/supabase)
+  - Public profiles and roles are stored in `Profile` (enum Role: ADMIN, SUBSCRIBER, MEMBER); an `auth.users` trigger keeps profiles in sync
+  - Role checks for `/admin` and `/translate` run in [proxy.ts](src/proxy.ts); admin actions re-check roles server-side
 - API layer
-  - REST API routes under [src/app/api](src/app/api) for comments and user management
-  - Role-based access control with Clerk integration
-  - Batch fetching and enrichment of user data from Clerk
+  - REST API routes under [src/app/api](src/app/api) for comments and user profiles
+  - Comments join public profiles directly; no external auth provider API calls are needed for enrichment
 - Caching and content delivery
   - Next ISR and tag-based invalidation on RSS route via unstable_cache in [GET()](src/app/rss.xml/route.ts#L47)
   - Client router cache reuse tuned via experimental.staleTimes in [next.config.mjs](next.config.mjs)
@@ -101,7 +100,7 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
 ```mermaid
 flowchart LR
   Browser -->|HTTP| NextApp[Next App Router]
-  NextApp -->|Auth| Clerk[Clerk]
+  NextApp -->|Auth| SupabaseAuth[Supabase Auth]
   NextApp -->|ORM| Drizzle[Drizzle ORM]
   Drizzle -->|SQL| Postgres[PostgreSQL]
   NextApp -->|Analytics| VercelAnalytics[Vercel Analytics]
@@ -114,7 +113,7 @@ flowchart LR
 
 ## Data model
 Primary entities defined in [schema.ts](src/lib/db/schema.ts):
-- User: clerkId (PK), role (enum: ADMIN/SUBSCRIBER/MEMBER)
+- Profile: id (PK, Supabase auth user ID), email, username, name fields, avatar URL, role (enum: ADMIN/SUBSCRIBER/MEMBER)
 - RichText: text, html, markdown
 - Novel: slug, title, thumbnail, timestamps, richTextId (unique)
 - Volume: number, title, novelId, timestamps
@@ -135,14 +134,16 @@ erDiagram
   VOLUME ||--o{ CHAPTER : groups
   RICH_TEXT ||--|| NOVEL : describes
   RICH_TEXT ||--|| CHAPTER : content
-  USER ||--o{ COMMENT : writes
+  PROFILE ||--o{ COMMENT : writes
 ```
 
 ## Database structure and connections
 ```mermaid
 erDiagram
-  USER {
-    TEXT clerkId PK
+  PROFILE {
+    TEXT id PK
+    TEXT email
+    TEXT username
     ENUM role
   }
 
@@ -206,73 +207,78 @@ erDiagram
   VOLUME ||--o{ CHAPTER : groups
   RICH_TEXT ||--|| NOVEL : describes
   RICH_TEXT ||--|| CHAPTER : content
-  USER ||--o{ COMMENT : writes
+  PROFILE ||--o{ COMMENT : writes
 ```
 
 ## Setup and local development
+The development workflow uses a dedicated Supabase cloud project. Docker is not required.
+
 Prerequisites
-- Node.js 20.x (CI uses Node 20 in [.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml))
-- PostgreSQL instance (local or cloud); see migration docs under [scripts/migrate](scripts/migrate)
+- Node.js 20.x (CI uses Node 20 in [.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml)). A `.node-version` file is included for `fnm`; run `fnm use` before npm commands.
+- Supabase CLI (`supabase --version`)
+- Access to a dedicated Supabase development project (do not point local development at production)
 
-Install and configure
-- Install dependencies
-  - ```bash
-    npm install
-    ```
-- Create environment file
-  - ```bash
-    cp .env.example .env.local
-    ```
-- Populate required env vars (see Environment variables), especially DIRECT_URL for drizzle-kit
+1. Install dependencies
+   - ```bash
+     npm ci
+     ```
+2. Create `.env.local` from [.env.example](.env.example)
+   - Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the development project's API keys.
+   - Set `POSTGRES_URL` to the transaction pooler URL (port `6543`).
+   - Set `DIRECT_URL` to the session pooler URL (port `5432`) with `?sslmode=verify-full&sslrootcert=./certs/prod-ca-2021.crt`.
+   - Set `DEVELOPMENT_SUPABASE_PROJECT_REF` to the development project ref.
+   - Set `SOURCE_SUPABASE_PROJECT_REF` if you will copy production content into development.
+   - The CA certificate in [certs/prod-ca-2021.crt](certs/prod-ca-2021.crt) is Supabase's public root certificate; `src/lib/db/supabase-ca.ts` embeds the same certificate for the runtime connection. TLS verification stays enabled.
+3. Link the development project (one-time)
+   - ```bash
+     supabase login
+     supabase link --project-ref <development-project-ref>
+     ```
+   - Optional: `supabase config push` applies `supabase/config.jsonc` (site URL and callback URLs) to the linked development project. Review `supabase config diff` first.
+4. Apply database migrations
+   - ```bash
+     npm run db:migrate
+     ```
+   - This applies the Drizzle migrations in `src/lib/db/`, including profiles, RLS, and comments/auth integration.
+5. Copy production reading content (optional, development database must be empty)
+   - ```bash
+     npm run db:copy-content
+     ```
+   - Exports only `RichText`, `Novel`, `Volume`, and `Chapter` from `SOURCE_SUPABASE_PROJECT_REF` using read-only Supabase CLI queries, imports them in dependency order into `DIRECT_URL`, preserves IDs/foreign keys, resets sequences, and verifies row counts and content hashes. Users, comments, bookmarks, and auth credentials are never copied. The script refuses a non-empty target and verifies that the target belongs to `DEVELOPMENT_SUPABASE_PROJECT_REF`.
+6. Create a local admin account (one-time)
+   - ```bash
+     SUPABASE_SERVICE_ROLE_KEY=<development-service-role-key> npm run auth:admin -- --email you@example.com --password '<strong-password>'
+     ```
+   - `SUPABASE_SERVICE_ROLE_KEY` is script-only and must never be exposed as a `NEXT_PUBLIC_*` variable.
+   - The script creates a confirmed Supabase Auth user and sets their `Profile.role` to `ADMIN`.
+7. Run locally
+   - ```bash
+     npm run dev
+     ```
+   - Auth URLs used by the app: `/auth/sign-in`, `/auth/sign-up`, `/auth/forgot-password`, `/auth/reset-password`, and `/auth/callback`.
+   - For email confirmation and password reset emails to land back in the app, the Supabase development project's Site URL should be `http://localhost:3000` and its Redirect URLs should include `http://localhost:3000/auth/callback` (already represented in [supabase/config.jsonc](supabase/config.jsonc)).
 
-Database schema and migrations
-- Drizzle config points to [schema.ts](src/lib/db/schema.ts) and outputs to [src/lib/db](src/lib/db) in [drizzle.config.ts](drizzle.config.ts)
-- Commands
-  - Generate SQL: 
-    ```bash
-    npm run db:generate
-    ```
-  - Apply migrations: 
-    ```bash
-    npm run db:migrate
-    ```
-  - Push schema: 
-    ```bash
-    npm run db:push
-    ```
-  - Studio: 
-    ```bash
-    npm run db:studio
-    ```
-
-Run locally
-- Development server: 
+Database schema and migration commands
+- Generate SQL after editing [schema.ts](src/lib/db/schema.ts):
   ```bash
-  npm run dev
+  npm run db:generate
   ```
-- Lint: 
+- Apply migrations:
   ```bash
-  npm run lint
+  npm run db:migrate
   ```
-- Type check: 
+- Explore data:
   ```bash
-  npx tsc --noEmit
+  npm run db:studio
   ```
-
-Build and start
-- Production build: 
-  ```bash
-  npm run build
-  ```
-- Start server: 
-  ```bash
-  npm run start
-  ```
+- Do not use `db:push` for changes that should be tracked in migration files.
 
 ## Production and deployment
-- Runtime DB driver is @vercel/postgres via [index.ts](src/lib/db/index.ts), indicating Vercel-friendly deployment. @vercel/analytics is enabled.
-- Alternative Postgres providers can be used if environment variables are provided. Migration docs cover Supabase → Neon: [scripts/migrate/README.md](scripts/migrate/README.md)
-- Images remotePatterns whitelist Supabase storage in [next.config.mjs](next.config.mjs)
+- Runtime DB access uses `postgres` via [index.ts](src/lib/db/index.ts) with verified TLS against Supabase. `@vercel/analytics` is enabled.
+- Set `POSTGRES_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the deployment environment. Keep `.env.local` and all server secrets out of version control.
+- Images remotePatterns whitelist Supabase-hosted images in [next.config.mjs](next.config.mjs).
+- Before pointing any deployment at an older Clerk-backed database, review the profile migration in [0006_supabase_auth_profiles.sql](src/lib/db/0006_supabase_auth_profiles.sql): it preserves legacy `User` rows in `Profile` but production user accounts must be recreated in Supabase Auth.
+
 
 ## CLI tools
 Gemini translation toolkit
@@ -299,25 +305,27 @@ Kakuyomu fetcher and Gradio translator
 
 ## Environment variables
 Defined in [.env.example](.env.example) and referenced in code
-- Authentication
-  - CLERK_SECRET_KEY
-  - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-  - NEXT_PUBLIC_CLERK_SIGN_IN_URL (default /auth/sign-in)
-  - NEXT_PUBLIC_CLERK_SIGN_UP_URL (default /auth/sign-up)
+- Supabase Auth (browser/server)
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+  - `NEXT_PUBLIC_SITE_URL` (default `http://localhost:3000`)
+- PostgreSQL
+  - `POSTGRES_URL` - runtime transaction pooler connection (port 6543); falls back to `DIRECT_URL` if unset
+  - `DIRECT_URL` - migration/session pooler connection (port 5432)
+  - `SUPABASE_CA_CERT` - optional PEM override; otherwise the bundled Supabase public CA in [certs/prod-ca-2021.crt](certs/prod-ca-2021.crt) / [src/lib/db/supabase-ca.ts](src/lib/db/supabase-ca.ts) is used
+- Development content copy and admin bootstrap
+  - `SOURCE_SUPABASE_PROJECT_REF` - read-only source project ref for `npm run db:copy-content`
+  - `DEVELOPMENT_SUPABASE_PROJECT_REF` - target project ref guard for copy/admin scripts
+  - `SUPABASE_SERVICE_ROLE_KEY` - optional script-only key for `npm run auth:admin`; never expose with `NEXT_PUBLIC_`
 - Analytics and ads
-  - NEXT_PUBLIC_GOOGLE_ANALYTICS_ID used in [RootLayout()](src/app/layout.tsx#L31)
-  - NEXT_PUBLIC_GOOGLE_ADSENSE_ID used in [layout.tsx](src/app/(main)/layout.tsx)
+  - `NEXT_PUBLIC_GOOGLE_ANALYTICS_ID`, `NEXT_PUBLIC_GOOGLE_ADSENSE_ID`
 - Community and support
-  - DISCORD_WEBHOOK_URL used in [utils.ts](src/lib/utils.ts)
-  - DISCORD_WEBHOOK_SUPPORT_URL used in [actions.ts](src/app/(main)/contact/actions.ts)
-- Database and tooling
-  - DIRECT_URL used by drizzle-kit in [drizzle.config.ts](drizzle.config.ts)
+  - `DISCORD_WEBHOOK_URL`, `DISCORD_WEBHOOK_SUPPORT_URL`
 - Caching (optional)
-  - KV_REST_API_URL - Vercel KV for role caching
-  - KV_REST_API_TOKEN - Vercel KV authentication token
+  - `KV_REST_API_URL`, `KV_REST_API_TOKEN` - Upstash/Vercel KV cache for role lookups; falls back to direct DB queries when unset
 - AI integrations
-  - GEMINI_API_KEY used in [main.ts](scripts/gemini/main.ts#L13)
-  - GRADIO_API_URL used in [translate.ts](scripts/translation/translate.ts#L117) and admin [translate-actions.ts](src/app/admin/chapters/[novelId]/create/translate-actions.ts)
+  - `GEMINI_API_KEY` used by `scripts/gemini/main.ts`
+  - `GRADIO_API_URL` used by translation helpers and admin translate actions
 
 ## Testing, linting, and type checking
 - Tests: No test suites detected in [package.json](package.json). TODO: add unit/integration tests and coverage.
@@ -339,7 +347,7 @@ Defined in [.env.example](.env.example) and referenced in code
 - Optional Google Analytics via NEXT_PUBLIC_GOOGLE_ANALYTICS_ID
 
 ## Security
-- Authentication via Clerk; app shell wraps with [ClerkProvider](src/app/layout.tsx)
+- Authentication via Supabase Auth (email/password) with HTTP-only cookie sessions; protected routes are enforced in [src/proxy.ts](src/proxy.ts)
 - Role model for users via enum Role in [schema.ts](src/lib/db/schema.ts)
 - Premium content gating via Chapter.premium and indexed access patterns in [schema.ts](src/lib/db/schema.ts) and queries like [getReleases()](src/lib/db/query.ts#L6)
 - Webhooks to Discord for support requests [actions.ts](src/app/(main)/contact/actions.ts)
@@ -354,7 +362,6 @@ Defined in [.env.example](.env.example) and referenced in code
 ## Roadmap and known limitations
 - Add automated tests and coverage reporting. TODO
 - Add deploy workflow (Vercel or other) and optional status badges. TODO
-- Clarify runtime DB configuration for local dev when not using @vercel/postgres. TODO
 - Containerization and dev database bootstrap scripts. TODO
 - Observability beyond analytics: structured logging and tracing. TODO
 
@@ -371,4 +378,4 @@ Defined in [.env.example](.env.example) and referenced in code
 - End-to-end pipeline for novel translation: fetch, translate (Gemini or Gradio), and upload to DB, documented under [scripts](scripts)
 - Clean, type-safe data access with Drizzle and explicit schema [schema.ts](src/lib/db/schema.ts)
 - Production-aware caching and SEO with RSS + sitemap [GET()](src/app/rss.xml/route.ts#L47), [sitemap()](src/app/sitemap.ts#L3)
-- Native comment system with admin moderation and Clerk integration
+- Native comment system with admin moderation and Supabase Auth profile integration

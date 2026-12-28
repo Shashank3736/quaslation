@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { user as userTable } from "../db/schema";
+import { profile as profileTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 
 // Conditionally import KV only if environment variables are set
@@ -10,15 +10,16 @@ if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
 }
 
 /**
- * Direct database query for user role without caching
- * This is used as a fallback and in edge runtime contexts where unstable_cache isn't available
- * Note: The id parameter is the user's email, which is stored in the clerkId column
+ * Direct database query for a user role using the Supabase auth user ID.
  */
 async function getUserRoleFromDb(id: string): Promise<string> {
-  // The database stores admin users with their email in the clerkId field
-  const data = await db.select().from(userTable).where(eq(userTable.clerkId, id));
-  const userData = data.at(0);
-  return userData ? userData.role : "MEMBER";
+  const data = await db
+    .select({ role: profileTable.role })
+    .from(profileTable)
+    .where(eq(profileTable.id, id))
+    .limit(1);
+
+  return data.at(0)?.role ?? "MEMBER";
 }
 
 /**
@@ -27,14 +28,14 @@ async function getUserRoleFromDb(id: string): Promise<string> {
 export interface RoleCache {
   /**
    * Get user role from cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    * @returns User role or null if not found
    */
   get(userId: string): Promise<string | null>;
 
   /**
    * Set user role in cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    * @param role - User role (ADMIN, SUBSCRIBER, MEMBER)
    * @param ttl - Time to live in seconds (default: 3600 = 1 hour)
    */
@@ -42,7 +43,7 @@ export interface RoleCache {
 
   /**
    * Invalidate user role cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    */
   invalidate(userId: string): Promise<void>;
 }
@@ -112,12 +113,12 @@ export const roleCache: RoleCache = {
  * Get user role with caching
  * This function checks the cache first, then falls back to database query
  * 
- * @param userId - User identifier (email or clerk ID)
+ * @param userId - Supabase auth user ID
  * @returns User role (ADMIN, SUBSCRIBER, MEMBER)
  * 
  * @example
  * ```ts
- * const role = await getCachedUserRole(user.emailAddresses[0].emailAddress);
+ * const role = await getCachedUserRole(user.id);
  * if (role === "ADMIN") {
  *   // Allow access to admin routes
  * }

@@ -5,6 +5,7 @@ import { Metadata } from 'next';
 import { unstable_cache } from 'next/cache';
 import React from 'react';
 import { CommentSection } from '@/components/shared/comments/comment-section';
+import { getCurrentProfile } from '@/lib/auth/server';
 
 export const revalidate = 86400; // 24 hours
 
@@ -33,6 +34,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string,
     revalidate: 24*3600
   });
   const chapter = await getCacheData(paramsResolved.chapter);
+  const currentProfile = await getCurrentProfile();
   
   return (
     <ChapterPage 
@@ -43,6 +45,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string,
           novelId={chapter.novelId}
           novelSlug={paramsResolved.slug}
           chapterSlug={paramsResolved.chapter}
+          currentUser={currentProfile ? { id: currentProfile.id } : null}
         />
       }
     />

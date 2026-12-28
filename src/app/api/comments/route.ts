@@ -1,95 +1,52 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@clerk/nextjs/server";
+import { desc, and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { comment as commentTable, user as userTable } from "@/lib/db/schema";
-import { eq, desc, and } from "drizzle-orm";
-import { clerkClient } from "@clerk/nextjs/server";
+import { comment as commentTable, profile as profileTable } from "@/lib/db/schema";
+import { getCurrentProfile } from "@/lib/auth/server";
 
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const novelId = searchParams.get("novelId");
+    const novelIdParam = searchParams.get("novelId");
+    const novelId = novelIdParam ? Number.parseInt(novelIdParam, 10) : NaN;
 
-    if (!novelId) {
+    if (!novelIdParam || Number.isNaN(novelId)) {
       return NextResponse.json(
         { error: "novelId is required" },
         { status: 400 }
       );
     }
 
-    // Get current user to check if admin
-    const { userId } = await auth();
-    let isAdmin = false;
+    const currentProfile = await getCurrentProfile();
+    const isAdmin = currentProfile?.role === "ADMIN";
 
-    if (userId) {
-      const currentUser = await db
-        .select()
-        .from(userTable)
-        .where(eq(userTable.clerkId, userId))
-        .limit(1);
-
-      isAdmin = currentUser.length > 0 && currentUser[0].role === "ADMIN";
-    }
-
-    // Fetch comments with user records joined in a single query
     const commentsWithUsers = await db
       .select({
         comment: commentTable,
-        user: userTable,
+        profile: profileTable,
       })
       .from(commentTable)
-      .leftJoin(userTable, eq(commentTable.userId, userTable.clerkId))
+      .leftJoin(profileTable, eq(commentTable.userId, profileTable.id))
       .where(
         isAdmin
-          ? eq(commentTable.novelId, parseInt(novelId))
+          ? eq(commentTable.novelId, novelId)
           : and(
-              eq(commentTable.novelId, parseInt(novelId)),
+              eq(commentTable.novelId, novelId),
               eq(commentTable.isHidden, false)
             )
       )
       .orderBy(desc(commentTable.createdAt));
 
-    // Extract unique Clerk user IDs
-    const uniqueUserIds = [
-      ...new Set(
-        commentsWithUsers
-          .map((c) => c.user?.clerkId)
-          .filter((id): id is string => Boolean(id))
-      ),
-    ];
-
-    // Batch fetch Clerk user details
-    let clerkUsersMap = new Map<string, any>();
-    if (uniqueUserIds.length > 0) {
-      try {
-        const client = await clerkClient();
-        const clerkUsers = await client.users.getUserList({
-          userId: uniqueUserIds,
-        });
-
-        clerkUsers.data.forEach((user) => {
-          clerkUsersMap.set(user.id, user);
-        });
-      } catch (error) {
-        console.error("Error fetching Clerk user details:", error);
-      }
-    }
-
-    // Map Clerk user data to comments and return enriched objects
-    const enrichedComments = commentsWithUsers.map((row) => {
-      const clerkUser = clerkUsersMap.get(row.comment.userId);
-
-      return {
-        ...row.comment,
-        user: {
-          clerkId: row.comment.userId,
-          username: clerkUser?.username || null,
-          firstName: clerkUser?.firstName || null,
-          lastName: clerkUser?.lastName || null,
-          imageUrl: clerkUser?.imageUrl || "/default-avatar.png",
-        },
-      };
-    });
+    const enrichedComments = commentsWithUsers.map((row) => ({
+      ...row.comment,
+      user: {
+        id: row.comment.userId,
+        username: row.profile?.username ?? null,
+        firstName: row.profile?.firstName ?? null,
+        lastName: row.profile?.lastName ?? null,
+        imageUrl: row.profile?.imageUrl || "/icon.jpg",
+      },
+    }));
 
     return NextResponse.json({
       comments: enrichedComments,

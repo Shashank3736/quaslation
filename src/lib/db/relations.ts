@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { novel, volume, richText, chapter, comment, user } from "./schema";
+import { novel, volume, richText, chapter, comment, profile } from "./schema";
 
 export const volumeRelations = relations(volume, ({one, many}) => ({
 	novel: one(novel, {
@@ -38,7 +38,7 @@ export const chapterRelations = relations(chapter, ({one}) => ({
 		references: [volume.id]
 	}),
 }));
-export const userRelations = relations(user, ({many}) => ({
+export const profileRelations = relations(profile, ({many}) => ({
 	comments: many(comment),
 }));
 
@@ -47,8 +47,8 @@ export const commentRelations = relations(comment, ({one}) => ({
 		fields: [comment.novelId],
 		references: [novel.id]
 	}),
-	user: one(user, {
+	user: one(profile, {
 		fields: [comment.userId],
-		references: [user.clerkId]
+		references: [profile.id]
 	}),
 }));

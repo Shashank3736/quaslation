@@ -1,10 +1,12 @@
 import { TranslationTool } from "@/components/update-translation-tool";
-import { Show } from "@clerk/nextjs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth/server";
 
-export default function Home() {
+export default async function TranslatePage() {
+  const user = await getCurrentUser();
+
   return (
     <div className="min-h-screen bg-background bg-pattern">
       <header className="border-b border-border/50">
@@ -13,10 +15,9 @@ export default function Home() {
         </div>
       </header>
       <main className="container mx-auto px-4 py-8 max-w-6xl">
-        <Show when="signed-in">
+        {user ? (
           <TranslationTool />
-        </Show>
-        <Show when="signed-out">
+        ) : (
           <div className="text-center py-16">
             <Card className="glass max-w-md mx-auto">
               <CardHeader>
@@ -28,7 +29,7 @@ export default function Home() {
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3 justify-center">
                   <Button asChild>
-                    <Link href="/sign-in">Sign In</Link>
+                    <Link href="/auth/sign-in?next=/translate">Sign In</Link>
                   </Button>
                   <Button variant="outline" asChild>
                     <Link href="/">Back to Home</Link>
@@ -37,8 +38,8 @@ export default function Home() {
               </CardContent>
             </Card>
           </div>
-        </Show>
+        )}
       </main>
     </div>
-  )
+  );
 }

@@ -1,27 +1,18 @@
-import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import H1 from "@/components/typography/h1";
 import { Separator } from "@/components/ui/separator";
+import { getCurrentUser } from "@/lib/auth/server";
 import { getAllCommentsAdmin } from "./actions";
 import { CommentTable } from "./_components/comment-table";
 
 export default async function AdminCommentsPage() {
-  // Admin authentication check
-  const { userId } = await auth();
+  const user = await getCurrentUser();
 
-  if (!userId) {
-    redirect("/auth/sign-in");
+  if (!user) {
+    redirect("/auth/sign-in?next=/admin/comments");
   }
 
-  // Fetch all comments using server action
   const comments = await getAllCommentsAdmin();
-
-  // If no comments returned, user is not admin (getAllCommentsAdmin handles auth)
-  if (comments.length === 0 && userId) {
-    // Check if it's truly empty or unauthorized by attempting to fetch
-    // The action already handles auth, so empty array could mean no comments or not admin
-    // For now, we'll show the empty state
-  }
 
   return (
     <div className="m-8">

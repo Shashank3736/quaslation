@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "."
-import { chapter, novel, richText, user as userTable, volume } from "./schema";
+import { chapter, novel, richText, profile as profileTable, volume } from "./schema";
 import { and, desc, eq, gte, isNotNull, isNull, lte, sql, } from "drizzle-orm";
 import {
   createCachedQuery,
@@ -453,10 +453,13 @@ export const getNovelFromId = createCachedQuery(
 
 // Internal query function for user role
 async function _getUserRole(id: string) {
-  const data = await db.select().from(userTable).where(eq(userTable.clerkId, id));
-  const userData = data.at(0);
+  const data = await db
+    .select({ role: profileTable.role })
+    .from(profileTable)
+    .where(eq(profileTable.id, id))
+    .limit(1);
 
-  return userData ? userData.role : "MEMBER"
+  return data.at(0)?.role ?? "MEMBER"
 }
 
 // Cached version with frequent preset (1 hour) using config factory for dynamic tags

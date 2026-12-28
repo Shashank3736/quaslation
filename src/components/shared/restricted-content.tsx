@@ -3,8 +3,8 @@
  * @see https://v0.dev/t/SssAURYGzoD
  * Documentation: https://v0.dev/docs#integrating-generated-code-into-your-nextjs-app
  */
-import { SignInButton } from "@clerk/nextjs"
 import { Button } from "../ui/button"
+import { getSignInUrl } from "@/lib/auth/redirect"
 import { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { DISCORD_INVITE_URL } from "@/lib/config"
@@ -25,7 +25,7 @@ const MESSAGE = {
   }
 }
 
-export default function RestrictedContent({ children, type="login" }: { children: ReactNode, type?: "login" | "premium" | "upcoming" }) {
+export default function RestrictedContent({ children, type="login", nextPath }: { children: ReactNode, type?: "login" | "premium" | "upcoming", nextPath?: string }) {
   return (
     <div className="flex relative flex-col bg-background">
       <div className="mx-auto absolute text-center backdrop-blur-sm h-full w-full flex flex-col items-center justify-center z-10">
@@ -37,12 +37,12 @@ export default function RestrictedContent({ children, type="login" }: { children
         <p className="mt-4 text-muted-foreground max-w-md">{MESSAGE[type].message}</p>
         <div className={cn("mt-6")}>
         {type === "login"?(
-          <SignInButton>
-            <Button className="shadow-brutal border-brutal border-black dark:border-white">
+          <Button asChild className="shadow-brutal border-brutal border-black dark:border-white">
+            <Link href={getSignInUrl(nextPath)}>
               <LogInIcon className="mr-2 h-4 w-4 drop-shadow-[2px_2px_0px_rgba(0,0,0,0.3)]" aria-hidden="true" />
               Login
-            </Button>
-          </SignInButton>
+            </Link>
+          </Button>
         ): (
           <Button asChild className="shadow-brutal border-brutal border-black dark:border-white">
             <Link href={DISCORD_INVITE_URL}>Join Discord</Link>

@@ -4,11 +4,10 @@
  */
 
 /**
- * User information associated with a comment
- * Combines database user data with Clerk user details
+ * User information associated with a comment, sourced from public profiles.
  */
 export interface CommentUser {
-  clerkId: string;
+  id: string;
   username: string | null;
   firstName: string | null;
   lastName: string | null;

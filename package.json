@@ -12,10 +12,11 @@
     "db:studio": "drizzle-kit studio",
     "db:push": "drizzle-kit push",
     "db:export": "node scripts/migrate/export-database.js",
-    "db:verify": "node scripts/migrate/verify-export.js"
+    "db:verify": "node scripts/migrate/verify-export.js",
+    "db:copy-content": "node scripts/migrate/copy-production-content.mjs",
+    "auth:admin": "node scripts/auth/create-admin.mjs"
   },
   "dependencies": {
-    "@clerk/nextjs": "^7.3.0",
     "@gradio/client": "^1.15.6",
     "@hookform/resolvers": "^3.9.0",
     "@mdx-js/loader": "^3.0.1",
@@ -33,6 +34,8 @@
     "@radix-ui/react-slot": "^1.2.3",
     "@radix-ui/react-tabs": "^1.1.0",
     "@radix-ui/react-toast": "^1.2.1",
+    "@supabase/ssr": "0.12.0",
+    "@supabase/supabase-js": "2.109.0",
     "@types/mdx": "^2.0.13",
     "@types/unist": "^3.0.3",
     "@upstash/ratelimit": "^2.0.6",

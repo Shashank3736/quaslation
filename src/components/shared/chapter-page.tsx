@@ -1,6 +1,6 @@
 import React from 'react'
 import H3 from '../typography/h3'
-import { Show } from '@clerk/nextjs'
+import { getCurrentUser } from '@/lib/auth/server'
 import RestrictedContent from './restricted-content'
 import LimitedContent from './limited-content'
 import { Button } from '../ui/button'
@@ -21,23 +21,21 @@ commentSection
 }) => {
   const previous = chapter.previous
   const next = chapter.next
+  const user = await getCurrentUser()
   return (
     <div className='p-4 space-y-6'>
       {/* Reading container with neobrutalism styling */}
       <div className='max-w-4xl mx-auto bg-background md:border-brutal md:border-black md:dark:border-white rounded-lg md:shadow-brutal-lg p-2 md:p-12'>
         <H3 className='border-b-4 border-brutal-cyan pb-2 mb-6'>Chapter {chapter.number}: {chapter.title}</H3>
-        {(chapter.premium) ? 
-        <>
-        <Show when="signed-in">
-          <article aria-label="Chapter content" className='space-y-2 prose lg:prose-xl dark:prose-invert max-w-none chapter-content' dangerouslySetInnerHTML={{__html: chapter.content}} />
-        </Show>
-        <Show when="signed-out">
-          <RestrictedContent type={"login"}>
-            <LimitedContent htmlContent={chapter.content} />
-          </RestrictedContent>
-        </Show>
-        </>
-        :(
+        {(chapter.premium) ? (
+          user ? (
+            <article aria-label="Chapter content" className='space-y-2 prose lg:prose-xl dark:prose-invert max-w-none chapter-content' dangerouslySetInnerHTML={{__html: chapter.content}} />
+          ) : (
+            <RestrictedContent type={"login"} nextPath={`/novels/${novelSlug}/${chapter.slug}`}>
+              <LimitedContent htmlContent={chapter.content} />
+            </RestrictedContent>
+          )
+        ) : (
           <article aria-label="Chapter content" className='space-y-2 prose lg:prose-xl dark:prose-invert max-w-none chapter-content' dangerouslySetInnerHTML={{__html: chapter.content}} />
         )}
       </div>
