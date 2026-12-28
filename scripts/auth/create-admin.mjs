@@ -170,10 +170,15 @@ async function main() {
       [userId, email, email.split("@")[0]]
     );
 
-    if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+    const redisUrl =
+      process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const redisToken =
+      process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+    if (redisUrl && redisToken) {
       try {
-        const { kv } = await import("@vercel/kv");
-        await kv.del(`role:${userId}`);
+        const { Redis } = await import("@upstash/redis");
+        const redis = new Redis({ url: redisUrl, token: redisToken });
+        await redis.del(`role:${userId}`);
       } catch (error) {
         console.warn(
           `Could not invalidate cached role for ${userId}: ${error.message}`
