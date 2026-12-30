@@ -1,16 +1,10 @@
-import { getNovelList } from "@/lib/db/query";
+import { getPublicNovelSlugs } from "@/lib/db/query";
 import { MetadataRoute } from "next";
-import { unstable_cache } from "next/cache";
-
-const getCached = unstable_cache(getNovelList, ["sitemapNovels"], {
-  tags: ["novel:create"],
-  revalidate: 24*3600
-});
 
 export default async function sitemap():Promise<MetadataRoute.Sitemap> {
   const base = "https://quaslation.com"
   
-  const novels = await getCached();
+  const novels = await getPublicNovelSlugs();
   return novels.map(novel => (
     {
       url: `${base}/novels/${novel.slug}`,
@@ -19,4 +13,4 @@ export default async function sitemap():Promise<MetadataRoute.Sitemap> {
   ));
 }
 
-export const revalidate = 86400;
+export const revalidate = 60;

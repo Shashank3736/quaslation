@@ -4,6 +4,8 @@ import { createDiscordEmbed, DiscordEmbedOptions } from '@/lib/utils';
 import { ContactFormInputs, ContactFormSchema } from './form';
 
 async function sendDiscordEmbed(options: DiscordEmbedOptions) {
+  if (process.env.V4_REHEARSAL_MODE === "1" || process.env.VERCEL_ENV === "preview")
+    throw new Error("Contact requests are disabled during rehearsal.");
   const embed = createDiscordEmbed(options);
   try {
     const response = await fetch(process.env.DISCORD_WEBHOOK_SUPPORT_URL || "", {

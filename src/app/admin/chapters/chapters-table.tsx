@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { getChapters } from '@/lib/db/query';
 import { shortifyString } from '@/lib/utils';
 import React from 'react'
-import { freeChapter, publish, revalidate } from './actions';
+import { freeChapter, revalidate } from './actions';
 import Link from 'next/link';
 
 const WrenchSVG = React.memo(() => (
@@ -25,33 +25,36 @@ type ChapterData = Awaited<ReturnType<typeof getChapters>>[number]
 const ChapterRow = React.memo<{ chap: ChapterData }>(({ chap }) => (
   <TableRow key={chap.id}>
     <TableCell title={chap.novel.title}>{shortifyString(chap.novel.title, 32)}</TableCell>
-    <TableCell title={chap.title}>{shortifyString(`[${chap.serial}] ${chap.title}`, 16)}</TableCell>
-    <TableCell>
-      <StatusBadge status={chap.publishedAt ? "published" : "draft"} />
+    <TableCell title={chap.title}>
+      <Link className="font-bold underline underline-offset-4" href={`/admin/chapters/edit/${chap.id}`}>
+        {shortifyString(`[${chap.serial}] ${chap.title}`, 38)}
+      </Link>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {chap.state ? `r${chap.revision} · ${chap.state.toLowerCase().replaceAll("_", " ")}` : "Missing revision"}
+        {chap.selected && ` · r${chap.selected} selected`}
+      </p>
     </TableCell>
     <TableCell>
-      <StatusBadge status={chap.premium ? "premium" : "free"} />
+      {chap.publishedAt ? <StatusBadge status="published" /> : "Unpublished"}
+    </TableCell>
+    <TableCell>
+      {chap.publishedAt ? <StatusBadge status={chap.premium ? "premium" : "free"} /> : "Private"}
     </TableCell>
     <TableCell>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline">
+          <Button variant="outline" aria-label={`Manage chapter ${chap.serial}`}>
             <WrenchSVG />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
-          {chap.publishedAt ? (
-            chap.premium ? (
-          <DropdownMenuItem className='cursor-pointer' onClick={() => freeChapter(chap.novel.id, chap.serial, chap.novel.slug)}>
-            Free Chapter
-          </DropdownMenuItem>
-          ):null):(
-          <DropdownMenuItem className='cursor-pointer' onClick={() => publish({ novelId: chap.novel.id, serial: chap.serial, novelSlug: chap.novel.slug })}>
-            Publish
-          </DropdownMenuItem>
+          {chap.publishedAt && chap.premium && (
+            <DropdownMenuItem className="cursor-pointer" onClick={() => freeChapter(chap.novel.id, chap.id)}>
+              Unlock now
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem asChild>
-            <Link href={`/admin/chapters/edit/${chap.id}`}>Edit</Link>
+            <Link href={`/admin/chapters/edit/${chap.id}`}>Revisions and release</Link>
           </DropdownMenuItem>
           <DropdownMenuItem className='cursor-pointer' onClick={() => revalidate(chap.slug)}>
             Revalidate

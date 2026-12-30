@@ -1,18 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getCachedUserRole } from "./lib/auth/role-cache";
+import { hasWorkspace, workspaceFor } from "./lib/auth/workspaces";
 import { chapterIdRedirect } from "./lib/config";
 import { redirectWithSession, updateSession } from "./lib/supabase/proxy";
 
 const chapterRedirectMap = new Map(Object.entries(chapterIdRedirect));
-
-function isProtectedRoute(pathname: string) {
-  return (
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/") ||
-    pathname === "/translate" ||
-    pathname.startsWith("/translate/")
-  );
-}
 
 export default async function proxy(request: NextRequest) {
   const url = request.nextUrl;
@@ -35,7 +26,8 @@ export default async function proxy(request: NextRequest) {
 
   const { response, user } = await updateSession(request);
 
-  if (!isProtectedRoute(pathname)) {
+  const workspace = workspaceFor(pathname);
+  if (!workspace) {
     return response;
   }
 
@@ -45,10 +37,15 @@ export default async function proxy(request: NextRequest) {
     return redirectWithSession(response, signInUrl);
   }
 
-  try {
-    const role = await getCachedUserRole(user.id);
+  // A redirect would replay a draft POST at the home page. The action
+  // authenticates again and locks the assignment on save, allowing the
+  // editor to display a denial without losing the user's unsaved text.
+  if (workspace === "contributor" && request.method === "POST" && request.headers.has("next-action")) {
+    return response;
+  }
 
-    if (role !== "ADMIN") {
+  try {
+    if (!(await hasWorkspace(user.id, workspace))) {
       return redirectWithSession(response, new URL("/", request.url));
     }
   } catch (error) {
@@ -66,6 +63,9 @@ export const config = {
     // exclusion below cannot bypass auth.
     "/admin",
     "/admin/:path*",
+    "/translate/:path*",
+    "/contribute/:path*",
+    "/moderation/:path*",
     // Skip Next.js internals and static files unless they appear in search params.
     "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     // Always run for API routes.

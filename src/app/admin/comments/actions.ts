@@ -7,8 +7,9 @@ import {
   comment as commentTable,
   profile as profileTable,
   novel as novelTable,
+  moderationAction,
 } from "@/lib/db/schema";
-import { getAdminProfile } from "@/lib/auth/server";
+import { getAdminProfile, getWorkspaceProfile } from "@/lib/auth/server";
 import type {
   AdminComment,
   ToggleVisibilityResult,
@@ -20,7 +21,7 @@ import type {
  */
 export async function getAllCommentsAdmin(): Promise<AdminComment[]> {
   try {
-    const admin = await getAdminProfile();
+    const admin = await getWorkspaceProfile("moderator");
     if (!admin) {
       return [];
     }
@@ -62,17 +63,17 @@ export async function getAllCommentsAdmin(): Promise<AdminComment[]> {
 }
 
 /**
- * Toggle comment visibility (admin only).
+ * Toggle visibility for an administrator or active moderator.
  */
 export async function toggleCommentVisibilityAdmin(
   commentId: number
 ): Promise<ToggleVisibilityResult> {
   try {
-    const admin = await getAdminProfile();
+    const admin = await getWorkspaceProfile("moderator");
     if (!admin) {
       return {
         success: false,
-        error: "Admin access required",
+        error: "Moderator access required",
       };
     }
 
@@ -90,15 +91,16 @@ export async function toggleCommentVisibilityAdmin(
     }
 
     const newHiddenState = !existingComment[0].isHidden;
-    await db
-      .update(commentTable)
-      .set({
-        isHidden: newHiddenState,
-        updatedAt: new Date(),
-      })
-      .where(eq(commentTable.id, commentId));
+    await db.transaction(async tx => {
+      await tx.update(commentTable).set({ isHidden: newHiddenState, updatedAt: new Date() }).where(eq(commentTable.id, commentId));
+      await tx.insert(moderationAction).values({
+        actorId: admin.id, target: "COMMENT", targetId: commentId,
+        kind: newHiddenState ? "HIDE" : "RESTORE", reason: "Changed visibility from comment management.",
+      });
+    });
 
     revalidatePath("/admin/comments");
+    revalidatePath("/moderation");
 
     return {
       success: true,
@@ -141,8 +143,15 @@ export async function deleteCommentAdmin(
       };
     }
 
-    await db.delete(commentTable).where(eq(commentTable.id, commentId));
+    await db.transaction(async tx => {
+      await tx.insert(moderationAction).values({
+        actorId: admin.id, target: "COMMENT", targetId: commentId,
+        kind: "DELETE", reason: "Deleted from comment management.",
+      });
+      await tx.delete(commentTable).where(eq(commentTable.id, commentId));
+    });
     revalidatePath("/admin/comments");
+    revalidatePath("/moderation");
 
     return {
       success: true,

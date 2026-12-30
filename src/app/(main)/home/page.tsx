@@ -1,12 +1,17 @@
+import { ContinueReading } from "@/components/reader/library";
+import { getCurrentProfile } from "@/lib/auth/server";
 import { PostListServer } from "../../_components/post-list-server";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import React from "react";
+import { RecommendedNovels } from "@/components/shared/recommended-novels";
 
 export const revalidate = 3600; // 1 hour
 
-export default function Home() {
+export default async function Home() {
+  const owner = (await getCurrentProfile())?.id ?? null;
   return (
     <div className="p-4">
+      <div className="mx-auto max-w-7xl"><ContinueReading key={owner} owner={owner} /><RecommendedNovels title="Picked for your next read" /></div>
       {/* Latest Releases Section */}
       <section className="py-16">
         <div className="container px-4 md:px-6">
@@ -20,7 +25,7 @@ export default function Home() {
           <Tabs defaultValue="free" className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-8">
               <TabsTrigger value="free">Latest</TabsTrigger>
-              <TabsTrigger value="premium">Upcoming</TabsTrigger>
+              <TabsTrigger value="premium">Early access</TabsTrigger>
             </TabsList>
             <TabsContent value="free">
               <PostListServer />

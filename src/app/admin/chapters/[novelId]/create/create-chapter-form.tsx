@@ -1,6 +1,7 @@
 "use client";
 
 import { getLatestChapter } from '@/lib/db/query';
+import { useRouter } from "next/navigation";
 import React, { useState } from 'react'
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -18,20 +19,22 @@ import {
 import { Input } from "@/components/ui/input"
 import { toast } from '@/components/ui/use-toast';
 import { createChapter } from './actions';
-import { translateText } from './translate-actions';
 import AutoResizeTextarea from '@/components/auto-resize-textarea';
 import { markdownToHtml } from '@/lib/utils';
 
 export const createChapterFormSchema = z.object({
-  title: z.string(),
+  title: z.string().trim().min(1).max(500),
+  sourceText: z.string().max(200000).default(""),
+  sourceRef: z.string().max(2000).optional(),
   serial: z.coerce.number<number>(),
   number: z.coerce.number<number>(),
   volume: z.coerce.number<number>(),
-  content: z.string()
-})
+  content: z.string().max(200000)
+}).refine(values => values.content.trim() || values.sourceText.trim(), "Enter source text or a translation.")
 
 export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter: Awaited<ReturnType<typeof getLatestChapter>>, novelId: number }) => {
-  const form = useForm<z.infer<typeof createChapterFormSchema>>({
+  const router = useRouter();
+  const form = useForm<z.input<typeof createChapterFormSchema>, unknown, z.infer<typeof createChapterFormSchema>>({
     resolver: zodResolver(createChapterFormSchema),
     defaultValues: {
       serial: previousChapter ? previousChapter.serial+1:1,
@@ -42,22 +45,12 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
   
   const [submiting, setSubmiting] = useState(false);
   const [preview, setPreview] = useState("");
-  const [isTranslatingTitle, setIsTranslatingTitle] = useState(false);
-  const [isTranslatingContent, setIsTranslatingContent] = useState(false);
 
   const onSubmit = async (values: z.infer<typeof createChapterFormSchema>) => {
     setSubmiting(true);
     try {
-      await createChapter(novelId, values)
-      toast({
-        description: "Completed.",
-        variant: "success"
-      })
-      form.setValue("content", "")
-      form.setValue("number", values.number+1)
-      form.setValue("title", "")
-      form.setValue("serial", values.serial+1)
-      setPreview("");
+      const id = await createChapter(novelId, values)
+      router.push(`/admin/chapters/edit/${id}`)
     } catch (error) {
       toast({
         description: `${error}` || "Something went wrong.",
@@ -67,28 +60,6 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
     setSubmiting(false);
   }
 
-  const handleTranslateTitle = async () => {
-    const title = form.getValues("title");
-    if (!title.trim()) return;
-    setIsTranslatingTitle(true);
-    const translated = await translateText(title);
-    if (translated) {
-      form.setValue("title", translated);
-    }
-    setIsTranslatingTitle(false);
-  };
-
-  const handleTranslateContent = async () => {
-    const content = form.getValues("content");
-    if (!content.trim()) return;
-    setIsTranslatingContent(true);
-    const translated = await translateText(content);
-    if (translated) {
-      form.setValue("content", translated);
-    }
-    setIsTranslatingContent(false);
-  };
-  
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-8'>
@@ -97,18 +68,7 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
           name="title"
           render={({ field }) => (
             <FormItem>
-              <div className="flex justify-between items-center">
-                <FormLabel>Title</FormLabel>
-                <Button
-                  type="button"
-                  onClick={handleTranslateTitle}
-                  disabled={isTranslatingTitle || !field.value}
-                  size="sm"
-                  variant="secondary"
-                >
-                  {isTranslatingTitle ? "Translating..." : "Translate to English"}
-                </Button>
-              </div>
+              <FormLabel>Title</FormLabel>
               <FormControl>
                 <Input placeholder='Title of Chapter' {...field} />
               </FormControl>
@@ -117,24 +77,28 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
             </FormItem>
           )}
         />
-        <div className="grid grid-cols-2 space-x-2">
+        <FormField control={form.control} name="sourceText" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Source text · private</FormLabel>
+            <FormControl><AutoResizeTextarea placeholder="Paste source text. You can translate it after saving this draft." {...field} /></FormControl>
+            <FormDescription>Use the chapter workspace to translate with an approved provider and the novel glossary.</FormDescription>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="sourceRef" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Source reference · private</FormLabel>
+            <FormControl><Input placeholder="Source chapter URL or reference" {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <div className="grid gap-4 md:grid-cols-2">
           <FormField
             control={form.control}
             name="content"
             render={({ field }) => (
               <FormItem>
-                <div className="flex justify-between items-center">
-                  <FormLabel>Content</FormLabel>
-                  <Button
-                    type="button"
-                    onClick={handleTranslateContent}
-                    disabled={isTranslatingContent || !field.value}
-                    size="sm"
-                    variant="secondary"
-                  >
-                    {isTranslatingContent ? "Translating..." : "Translate to English"}
-                  </Button>
-                </div>
+                <FormLabel>Translation draft</FormLabel>
                 <FormControl>
                   <AutoResizeTextarea
                     placeholder='Write markdown here...'
@@ -202,7 +166,7 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
           )} 
         />
         
-        <Button type="submit" variant="primary" disabled={submiting}>Submit</Button>
+        <Button type="submit" variant="primary" disabled={submiting}>Create draft</Button>
       </form>
     </Form>
   )

@@ -5,11 +5,12 @@ export function getSafeRedirectPath(
   value: string | null | undefined,
   fallback = "/"
 ): string {
-  if (!value) return fallback;
+  if (typeof value !== "string" || !value) return fallback;
 
   const trimmed = value.trim();
   if (
     !trimmed.startsWith("/") ||
+    /[\r\n\t]/.test(trimmed) ||
     trimmed.startsWith("//") ||
     trimmed.startsWith("/\\") ||
     trimmed.startsWith("/auth/sign-in") ||

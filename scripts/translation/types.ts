@@ -38,6 +38,7 @@ export interface ChapterEntry {
   publishedAt: string; // ISO
   updatedAt: string; // ISO
   richText: RichTextPayload;
+  sourceText?: string;
   source: ChapterSourceRef;
 }
 

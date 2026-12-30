@@ -1,6 +1,6 @@
 {
   "name": "quaslation",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "private": true,
   "engines": {
     "node": "26.x"
@@ -18,7 +18,17 @@
     "db:export": "node scripts/migrate/export-database.js",
     "db:verify": "node scripts/migrate/verify-export.js",
     "db:copy-content": "node scripts/migrate/copy-production-content.mjs",
-    "auth:admin": "node scripts/auth/create-admin.mjs"
+    "auth:admin": "node scripts/auth/create-admin.mjs",
+    "db:rehearse": "node --test scripts/migrate/v4/rehearsal.test.mjs",
+    "db:rehearse:novel": "node scripts/migrate/v4/import-novel.mjs",
+    "db:rehearse:scale": "node scripts/migrate/v4/scale.mjs",
+    "db:rehearse:all": "node scripts/migrate/v4/import-all.mjs",
+    "db:rehearse:catalog": "node scripts/migrate/v4/catalog.mjs",
+    "release:preflight": "node scripts/releases/preflight.mjs",
+    "test:team": "node --import tsx --test scripts/auth/team.test.mjs",
+    "test:accounts": "node --test scripts/auth/browser.test.mjs",
+    "test:reading": "node --import tsx --test scripts/releases/reading.test.mjs",
+    "test:releases": "node --import tsx --test scripts/releases/releases.test.mjs"
   },
   "dependencies": {
     "@gradio/client": "^2.9.0",
@@ -60,6 +70,7 @@
     "react-hook-form": "^7.94.0",
     "rehype-parse": "^9.0.1",
     "rehype-remark": "^10.0.1",
+    "rehype-sanitize": "^6.0.0",
     "rehype-stringify": "^10.0.1",
     "remark": "^15.0.1",
     "remark-gfm": "^4.0.1",
@@ -89,6 +100,7 @@
     "gray-matter": "^4.0.3",
     "node-html-parser": "^9.0.24",
     "pg": "^8.23.1",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",

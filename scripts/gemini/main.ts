@@ -5,6 +5,7 @@ import * as fsPromises from 'fs/promises';
 import * as path from 'path';
 import { novel1 as novel, ChapterConfig, VolumeConfig } from './data';
 import { ProgressTracker, ProgressData } from './progress';
+import { parse as parseHtml } from 'node-html-parser';
 
 
 // Load environment variables
@@ -17,6 +18,8 @@ interface TranslationResult {
   chapterTitle: string;
   chapterContent: string;
   originalLanguage?: string;
+  sourceText?: string;
+  sourceRef?: string;
 }
 
 interface CLIArgs {
@@ -104,6 +107,8 @@ async function fetchAndTranslate(
 
       // Parse and validate the response
       const parsedResult = parseAndValidateResponse(text, chapter);
+      parsedResult.sourceText = parseHtml(cleanedHtml).textContent.trim();
+      parsedResult.sourceRef = url;
 
       // Create markdown file
       const filePath = await createMarkdownFile(parsedResult, serial, progress, args);
@@ -319,6 +324,9 @@ novel: ${progress.novelId}
 volume: ${progress.volumeNumber}
 originalLanguage: ${result.originalLanguage || 'unknown'}
 translatedAt: ${new Date().toISOString()}
+sourceRef: ${yamlString(result.sourceRef)}
+sourceText: |
+${(result.sourceText || '').split('\n').map(line => '  ' + line).join('\n')}
 ---
 
 ${result.chapterContent}

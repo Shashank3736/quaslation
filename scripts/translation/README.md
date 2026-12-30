@@ -43,8 +43,8 @@ Environment:
 - GRADIO_API_URL: Required. Gradio backend URL hosting /translate_text. Example: http://127.0.0.1:7860
 
 Translation behavior:
-- Translates only chapter title and richText.text fields.
-- Leaves richText.markdown and richText.html unchanged.
+- Preserves each fetched source chapter in `sourceText`, translates its Markdown, then derives `richText.html` and `richText.text` from that translated Markdown.
+- Chapter serials and per-volume numbers follow the source table-of-contents order even when fetch workers finish out of order.
 - For index.json, writes translated/index.json with title preserved; synopsis is not translated.
 - Writes outputs to <work>/translated/, mirroring file names from source (index.json, volume-XXX.json).
 - Progress is tracked in translated/.progress.json.
@@ -53,6 +53,11 @@ Resume and skip:
 - The translator stores a SHA-256 hash derived from chapter.title + richText.text in translated/.progress.json per chapter slug.
 - On subsequent runs, if --overwrite is not provided and the source hash matches a completed entry, the chapter is skipped.
 - On failures, status is recorded as failed, and the script continues.
+- Uploaders create unreviewed drafts with source references and source text. Exact repeats are skipped. A changed source or an existing human edit is reported as a conflict and kept intact.
+
+The browser translation workspace is separate from these bulk jobs. Administrators configure Gemini, Gradio, OpenAI-compatible or approved custom chat-completion endpoints at **Admin → Translation providers**. API keys stay in the server environment. Contributors translate from the per-novel chapter editor. Daily request and input-character reservations are recorded before a provider call, so concurrent requests respect the configured limits. Failed and timed-out calls still use quota because the provider may have accepted the request. A timeout leaves the editable draft unchanged. Gemini uses `gemini-3.8-flash` by default, and the provider model can be changed by an administrator.
+
+OpenAI-compatible and custom endpoints use a JSON request with `model` and `messages: [{ role: "user", content }]`, and return `choices[0].message.content` as text. Endpoints must use HTTPS, resolve only to public addresses and must not redirect. Their credential setting, when needed, must be `TRANSLATION_PROVIDER_*`. Gradio may use an owner/space name or a public HTTPS endpoint. Private Gradio spaces use a Hugging Face token stored in a server environment variable.
 
 Concurrency and rate limiting:
 - Worker pool with configurable concurrency and per-worker delay (--concurrency and --delayMs).

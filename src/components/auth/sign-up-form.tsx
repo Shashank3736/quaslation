@@ -30,6 +30,11 @@ export function SignUpForm({ nextPath }: { nextPath: string }) {
     setError("");
     setMessage("");
 
+    if (username.trim() && !/^[\p{L}\p{N}_-]{2,50}$/u.test(username.trim())) {
+      setError("Use 2–50 letters, numbers, underscores or hyphens for your username.");
+      return;
+    }
+
     if (password.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
@@ -102,7 +107,7 @@ export function SignUpForm({ nextPath }: { nextPath: string }) {
         ) : null}
 
         <div className="space-y-2">
-          <Label htmlFor="sign-up-username">Username (optional)</Label>
+          <Label htmlFor="sign-up-username">Username (optional · never taken from your email)</Label>
           <Input
             id="sign-up-username"
             type="text"

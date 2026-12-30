@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
-import { chapter as chapterTable, novel as novelTable } from "@/lib/db/schema";
-import { eq, isNotNull } from "drizzle-orm";
+import { chapter as chapterTable, chapterRelease, novel as novelTable } from "@/lib/db/schema";
+import { eq, isNotNull, and, sql } from "drizzle-orm";
 import { MetadataRoute } from "next";
+import { CACHE_SCOPE } from "@/lib/cache";
 import { unstable_cache } from "next/cache";
 
 const getCache = unstable_cache(async () => {
@@ -11,11 +12,12 @@ const getCache = unstable_cache(async () => {
     updatedAt: chapterTable.updatedAt
   })
   .from(chapterTable)
-  .where(isNotNull(chapterTable.publishedAt))
+  .innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapterTable.id))
+  .where(and(isNotNull(chapterTable.publishedAt), sql`${chapterRelease.publicAt} <= now()`))
   .innerJoin(novelTable, eq(chapterTable.novelId, novelTable.id));
-}, [], {
+}, [CACHE_SCOPE], {
   tags: ["chapter:update:publish"],
-  revalidate: 24*3600
+  revalidate: 60
 });
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -30,4 +32,4 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ));
 }
 
-export const revalidate = 86400;
+export const revalidate = 60;

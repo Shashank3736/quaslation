@@ -101,7 +101,7 @@ async function main() {
       email,
       password,
       email_confirm: true,
-      user_metadata: { username: email.split("@")[0] },
+      user_metadata: {},
     }),
   });
 
@@ -162,12 +162,12 @@ async function main() {
   await client.connect();
   try {
     const result = await client.query(
-      `INSERT INTO "Profile" ("id", "email", "role", "username")
-       VALUES ($1, $2, 'ADMIN', $3)
+      `INSERT INTO "Profile" ("id", "email", "role")
+       VALUES ($1, $2, 'ADMIN')
        ON CONFLICT ("id") DO UPDATE
          SET "role" = 'ADMIN', "email" = EXCLUDED."email"
        RETURNING "id", "email", "role"`,
-      [userId, email, email.split("@")[0]]
+      [userId, email]
     );
 
     const redisUrl =
@@ -178,7 +178,7 @@ async function main() {
       try {
         const { Redis } = await import("@upstash/redis");
         const redis = new Redis({ url: redisUrl, token: redisToken });
-        await redis.del(`role:${userId}`);
+        await redis.del(`v4:${supabaseUrl}:${process.env.VERCEL_ENV ?? "local"}:role:${userId}`);
       } catch (error) {
         console.warn(
           `Could not invalidate cached role for ${userId}: ${error.message}`

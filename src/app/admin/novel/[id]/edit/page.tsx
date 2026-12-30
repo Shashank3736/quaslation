@@ -1,3 +1,4 @@
+import { requireAdminProfile } from "@/lib/auth/server";
 import { notFound } from 'next/navigation';
 import React from 'react'
 import { getNovel } from './server';
@@ -6,6 +7,7 @@ import EditNovelForm from './edit-novel-form';
 import { markdownToHtml } from '@/lib/utils';
 
 const AdminNovelEdit = async ({ params }: { params: Promise<{ id: string }>}) => {
+  await requireAdminProfile();
   const paramsResolved = await params;
   const id = parseInt(paramsResolved.id);
 

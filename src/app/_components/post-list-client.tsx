@@ -24,7 +24,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
       {premium ? (
         <div className="flex items-center mb-2">
           <H3 className="mr-2">Chapter {chapter.number}: {chapter.title}</H3>
-          <Badge>Coming Soon</Badge>
+          <Badge>Early access</Badge>
         </div>
       ) : (
         <H3 className="mb-2">Chapter {chapter.number}: {chapter.title}</H3>
@@ -52,9 +52,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
         </Link>
       </Muted>
       <Muted>
-        <time dateTime={new Date(chapter.publishedAt || chapter.createdAt).toISOString()}>
-          {timeAgo(new Date(chapter.publishedAt || chapter.createdAt))}
-        </time>
+        {premium && chapter.publicAt ? <time dateTime={new Date(chapter.publicAt).toISOString()}>Unlocks {new Date(chapter.publicAt).toLocaleString()}</time> : <time dateTime={new Date(chapter.publishedAt || chapter.createdAt).toISOString()}>{timeAgo(new Date(chapter.publishedAt || chapter.createdAt))}</time>}
       </Muted>
     </CardFooter>
   </Card>
@@ -102,7 +100,7 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
           if (updatedChapters.length !== chaps.length + data.length) {
             toast({
               title: "New Content available",
-              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "premium" : "free"}. Refresh the page to see new ${premium ? "premium" : "free"} chapter at the top.`,
+              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "early access" : "free"}. Refresh the page to see new ${premium ? "early access" : "free"} chapter at the top.`,
               action: <ToastAction altText="Refresh" onClick={() => window.location.reload()}>Reload</ToastAction>
             })
           }
@@ -148,7 +146,7 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
 
   return (
     <div className="flex flex-col" ref={mainDivRef} role="feed" aria-busy={loading} aria-live="polite">
-      <h2 className="sr-only">{premium ? "Upcoming" : "Latest"} Webnovel Chapters</h2>
+      <h2 className="sr-only">{premium ? "Early access" : "Latest"} Webnovel Chapters</h2>
       {chapters.map((chapter) => (
         <ChapterItem key={chapter.slug} chapter={chapter} premium={premium} />
       ))}

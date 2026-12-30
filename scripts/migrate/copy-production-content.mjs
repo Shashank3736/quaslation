@@ -18,65 +18,13 @@ import path from "node:path";
 import process from "node:process";
 import dotenv from "dotenv";
 import pg from "pg";
+import { TABLES } from "./content-tables.mjs";
 
 dotenv.config({ path: ".env.local" });
 
 const EXPORT_DIR = path.join(process.cwd(), "scripts", "output", "supabase-copy");
 const BATCH_SIZE = 50;
 const PAGE_SIZE = 50;
-
-const TABLES = [
-  {
-    name: "RichText",
-    file: "rich-text.json",
-    columns: ["id", "text", "html", "markdown"],
-  },
-  {
-    name: "Novel",
-    file: "novel.json",
-    columns: [
-      "id",
-      "slug",
-      "title",
-      "thumbnail",
-      "createdAt",
-      "publishedAt",
-      "updatedAt",
-      "richTextId",
-    ],
-  },
-  {
-    name: "Volume",
-    file: "volume.json",
-    columns: [
-      "id",
-      "createdAt",
-      "publishedAt",
-      "updatedAt",
-      "number",
-      "title",
-      "novelId",
-    ],
-  },
-  {
-    name: "Chapter",
-    file: "chapter.json",
-    columns: [
-      "id",
-      "premium",
-      "slug",
-      "novelId",
-      "volumeId",
-      "serial",
-      "number",
-      "title",
-      "createdAt",
-      "publishedAt",
-      "updatedAt",
-      "richTextId",
-    ],
-  },
-];
 
 function requireEnv(name) {
   const value = process.env[name];

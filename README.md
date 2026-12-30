@@ -1,12 +1,17 @@
 # Quaslation
 
-![Version](https://img.shields.io/badge/version-3.1.0-blue)
+![Version](https://img.shields.io/badge/version-4.0.0-blue)
 
 Evidence-based technical overview and setup guide for the Quaslation web application.
 
-- Version: 3.1.0 from [package.json](package.json)
+**4.0.0 is a release candidate.** The [generated catalog rehearsal](scripts/migrate/v4/README.md#rehearse-at-catalog-scale) passed locally. Review the [launch gates and rollback procedure](scripts/releases/launch-v4.md) before any deployment.
+
+For v4, see [team access and revision review](scripts/auth/README.md) and [scheduled publishing, early access and release operations](scripts/releases/README.md). The latter includes the separate Supabase Cron activation step.
+
+- Version: 4.0.0 from [package.json](package.json)
 - Maturity: Active development with semantic versioning and detailed changelog entries ([CHANGELOG.md](CHANGELOG.md))
 - CI: GitHub Actions build workflow present ([.github/workflows/nextjs-build.yml](.github/workflows/nextjs-build.yml))
+- v4 translation workspaces and provider configuration are documented in [scripts/translation/README.md](scripts/translation/README.md)
 
 ## Table of Contents
 - [Project description](#project-description)
@@ -54,11 +59,15 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
   - Supabase Auth email/password integration with cookie sessions refreshed in [proxy.ts](src/proxy.ts)
   - Sign in/up, password reset, and auth callback routes under [src/app/auth](src/app/auth); profile management at `/user-profile`
 - Admin application
+  - Team invitations and access history at [admin/team](src/app/admin/team/page.tsx)
   - Admin index: [page.tsx](src/app/admin/page.tsx)
+  - [Revision and release workflow](scripts/auth/README.md#chapter-revisions-and-release-selection) for drafts, independent review, approval and corrections
   - Chapters admin: [page.tsx](src/app/admin/chapters/page.tsx)
   - Novel admin: [page.tsx](src/app/admin/novel/page.tsx)
   - Create/edit flows under [src/app/admin](src/app/admin)
 - Community
+  - Chapter discussions with replies, spoiler labels, reactions, reports and moderator history
+  - Reader ratings, reviews, favorites and privacy-controlled profiles
   - Discord join/support UI: [join-discord.tsx](src/components/shared/join-discord.tsx)
 - Analytics and ads
   - Vercel Analytics and Google Analytics: [RootLayout()](src/app/layout.tsx#L31)
@@ -82,10 +91,10 @@ Quaslation is a Next.js App Router application for publishing high-quality fan t
 - Authentication and authorization
   - Supabase Auth (email/password) with cookie sessions via `@supabase/ssr`; browser/server helpers in [src/lib/supabase](src/lib/supabase)
   - Public profiles and roles are stored in `Profile` (enum Role: ADMIN, SUBSCRIBER, MEMBER); an `auth.users` trigger keeps profiles in sync
-  - Role checks for `/admin` and `/translate` run in [proxy.ts](src/proxy.ts); admin actions re-check roles server-side
+  - [Team access](scripts/auth/README.md) covers verified invitations, per-novel assignments, moderation and initial administrator verification. [The proxy](src/proxy.ts) protects workspace navigation and server actions check current grants.
 - API layer
   - REST API routes under [src/app/api](src/app/api) for comments and user profiles
-  - Comments join public profiles directly; no external auth provider API calls are needed for enrichment
+  - Comment and public profile responses share a privacy-filtered projection; account IDs, email addresses and private profile sections are omitted
 - Caching and content delivery
   - Next ISR and tag-based invalidation on RSS route via unstable_cache in [GET()](src/app/rss.xml/route.ts#L47)
   - Client router cache reuse tuned via experimental.staleTimes in [next.config.mjs](next.config.mjs)
@@ -278,7 +287,23 @@ Database schema and migration commands
 - Runtime: Vercel selects Node.js 26 from `engines.node` in [package.json](package.json). CI uses the exact `.node-version` patch release.
 - Set `POSTGRES_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the deployment environment. Keep `.env.local` and all server secrets out of version control.
 - Images remotePatterns whitelist Supabase-hosted images in [next.config.mjs](next.config.mjs).
-- Before pointing any deployment at an older Clerk-backed database, review the profile migration in [0006_supabase_auth_profiles.sql](src/lib/db/0006_supabase_auth_profiles.sql): it preserves legacy `User` rows in `Profile` but production user accounts must be recreated in Supabase Auth.
+- For v4, apply migrations to an empty, isolated target. Running [0006_supabase_auth_profiles.sql](src/lib/db/0006_supabase_auth_profiles.sql) in place would carry Clerk identifiers into `Profile`. Follow the [v4 migration rehearsal](scripts/migrate/v4/README.md) to copy one novel or the [full catalog](scripts/releases/launch-v4.md#rehearse-the-final-copy) and anonymous discussion while starting Supabase Auth fresh.
+
+## Catalog and discovery
+- Admins maintain original and alternate titles, source links, credits, language, work type, year, independent original/translation statuses, known chapter totals, shared genres/tags/warnings, and ordered staff picks from each novel form.
+- `/novels` searches titles and aliases, credits, and terms; it filters by genre, tag, and translation status. Public progress counts only unlocked chapters. A blank total means unknown; zero is retained as a known value.
+- Recommendation requests are private and uncached. Guest discovery history stays in browser storage; signed-in recommendations use the reader's favorites, follows, and public ratings. Staff picks and recent releases give sparse profiles a useful starting point.
+- Continue reading appears on the landing page, latest releases, novel details and `/library`. Recommendations use the current account’s reading history or local guest interests. Individual positions and activity stay private.
+
+### Reading and the library
+
+Apply [migration 0016](src/lib/db/0016_reader_library.sql) with `npm run db:migrate` on the intended v4 database before deploying. It adds four tables with row-level security for saved novels, preferences, one position per novel and distinct chapters read. Existing follows, favorites and notifications remain separate.
+
+- Choose a font, size, line height, paragraph spacing, column width and theme in the reader. Use the left and right arrow keys for chapter navigation outside forms and settings. Esc closes settings. Fullscreen falls back to a distraction-free reading view where the browser lacks fullscreen support.
+- Guest progress stays in browser storage. In **Library**, review guest saves and explicitly import individual positions after signing in. The account position wins unless the reader selects **Replace with guest position**. Imported positions leave guest storage. Settings sync separately for members.
+- Positions refer to a passage in the published revision. Matching text survives layout changes and insertions. Missing or ambiguous passages reopen at the start with a notice. Earlier chapters and paragraphs leave the main position intact until **Continue from here** is selected.
+- Only visible chapter content can advance progress. Private activity counts distinct chapters with a reading interaction or five seconds of focused reading. Imports and previews do not count. Concurrent edits to a position or preferences require the stale device to reload.
+- Run `npm run test:reading` against the disposable [migration fixture](scripts/migrate/v4/README.md) after `npm run db:rehearse`.
 
 
 ## CLI tools
@@ -322,6 +347,7 @@ Defined in [.env.example](.env.example) and referenced in code
   - `NEXT_PUBLIC_GOOGLE_ANALYTICS_ID`, `NEXT_PUBLIC_GOOGLE_ADSENSE_ID`
 - Community and support
   - `DISCORD_WEBHOOK_URL`, `DISCORD_WEBHOOK_SUPPORT_URL`
+  - `RELEASE_CRON_SECRET` for the protected v4 release job
 - Caching (optional)
   - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` - Upstash Redis cache for role lookups; legacy `KV_REST_API_URL`/`KV_REST_API_TOKEN` names are also accepted. Falls back to direct DB queries when unset
 - AI integrations
@@ -329,7 +355,8 @@ Defined in [.env.example](.env.example) and referenced in code
   - `GRADIO_API_URL` used by translation helpers and admin translate actions
 
 ## Testing, linting, and type checking
-- Tests: No test suites detected in [package.json](package.json). TODO: add unit/integration tests and coverage.
+- See the [account test guide](scripts/auth/README.md) for `npm run test:team` and `npm run test:accounts`. Both require disposable local data.
+- Run `npm run db:rehearse` against a [disposable local target](scripts/migrate/v4/README.md) for the Node integration tests. CI runs these against local Supabase separately from the PostgreSQL build job.
 - Linting: ESLint via Next config; run 
   ```bash
   npm run lint

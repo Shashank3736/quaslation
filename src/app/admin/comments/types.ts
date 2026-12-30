@@ -62,6 +62,7 @@ export interface DeleteCommentResult {
  * Props for CommentTable component
  */
 export interface CommentTableProps {
+  canDelete?: boolean;
   comments: AdminComment[];
 }
 
@@ -69,6 +70,7 @@ export interface CommentTableProps {
  * Props for CommentRow component
  */
 export interface CommentRowProps {
+  canDelete?: boolean;
   comment: AdminComment;
 }
 

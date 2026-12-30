@@ -28,6 +28,10 @@ const navLinks = [
     href: "/novels",
   },
   {
+    title: "Library",
+    href: "/library",
+  },
+  {
     title: "Contact Us",
     href: "/contact",
   },
@@ -72,12 +76,12 @@ export default function Navbar({ user }: { user: NavbarUser | null }) {
     <nav
       aria-label="Main navigation"
       className={cn(
-        "flex justify-between items-center sticky top-0 z-50 bg-background border-b-brutal-lg border-black dark:border-white transition-shadow duration-300",
+        "flex flex-wrap justify-between items-center sticky top-0 z-50 bg-background border-b-brutal-lg border-black dark:border-white transition-shadow duration-300",
         scrolled && "shadow-brutal-lg dark:shadow-white"
       )}
     >
       {/* Logo/Brand Area */}
-      <div className="flex items-center px-4 py-3">
+      <div className="flex min-w-0 items-center px-2 py-3 md:px-4">
         <Image
           alt="Quaslation logo"
           src={"/icon.jpg"}
@@ -142,7 +146,7 @@ export default function Navbar({ user }: { user: NavbarUser | null }) {
         </Sheet>
         <Link
           href={"/"}
-          className="ml-3 text-xl md:text-2xl font-bold tracking-tight hover:scale-105 transition-transform"
+          className="ml-1 text-[clamp(1.125rem,5vw,1.5rem)] md:ml-3 font-bold tracking-tight hover:scale-105 transition-transform"
         >
           Quaslation
         </Link>
@@ -168,7 +172,7 @@ export default function Navbar({ user }: { user: NavbarUser | null }) {
       </div>
 
       {/* Auth Section */}
-      <div className="flex space-x-2 justify-center items-center px-4 py-3">
+      <div className="flex flex-wrap gap-2 justify-center items-center px-2 py-3 md:px-4">
         {user ? (
           <>
             {user.role === "ADMIN" ? (

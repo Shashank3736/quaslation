@@ -24,7 +24,7 @@ export default async function AdminCommentsPage() {
           <p className="text-muted-foreground">No comments found.</p>
         </div>
       ) : (
-        <CommentTable comments={comments} />
+        <CommentTable canDelete comments={comments} />
       )}
     </div>
   );

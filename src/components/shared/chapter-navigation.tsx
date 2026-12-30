@@ -19,6 +19,9 @@ export const ChapterNavigation = ({ previousLink, nextLink }: { previousLink?: s
     // Don't intercept arrow keys when user is in form elements or contenteditable
     const target = event.target as HTMLElement;
     if (
+      event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      document.querySelector(".reader details[open], [role=dialog]") ||
+      target.closest("button, summary, [role=slider], [role=combobox]") ||
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
       target.tagName === 'SELECT' ||

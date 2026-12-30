@@ -15,8 +15,8 @@ A powerful CLI tool for translating web novels from Japanese to English using Go
 - 📝 **Rich metadata** - Comprehensive frontmatter in generated markdown files
 
 ### Upload Features
-- ✅ **Database-based upload** - Upload chapters directly to PostgreSQL database
-- 🔄 **Resume by default** - Skip already uploaded chapters automatically
+- ✅ **Database-based upload** - Upload chapters directly to PostgreSQL database as unreviewed drafts
+- 🔄 **Safe repeat handling** - Skip exact copies and report changed existing chapters without replacing translator work
 - 📊 **Advanced filtering** - Filter by novel ID, volume number
 - 📝 **Enhanced logging** - Detailed progress tracking and error reporting
 - 🔍 **Duplicate prevention** - Skip chapters that already exist in database
@@ -40,6 +40,8 @@ A powerful CLI tool for translating web novels from Japanese to English using Go
    ```
 
 ## Usage
+
+Uploaded chapters enter review as private draft revisions. The importer carries the source page text and URL into the revision workspace. Uploading a changed version does not replace a human draft or an approved revision.
 
 ### Translation Tool (`main.ts`)
 
@@ -122,7 +124,7 @@ npx tsx upload.ts --base-dir ./my-translations
 | `--base-dir PATH` | Base directory containing chapter files | ./scripts/output/gemini |
 | `--novel-id ID` | Filter by specific novel ID | none |
 | `--volume NUMBER` | Filter by specific volume number | none |
-| `--no-resume` | Process all chapters, including already uploaded ones | false |
+| `--no-resume` | Recheck all files. Exact repeats and existing changes remain protected. | false |
 | `--verbose, -v` | Enable verbose logging | false |
 | `--help, -h` | Show help message | false |
 
@@ -254,8 +256,8 @@ The translation system automatically tracks progress and can:
 
 The upload system automatically tracks progress and can:
 
-- **Resume** by default - skip already uploaded chapters (database-based)
-- **Process** all chapters when `--no-resume` is specified
+- **Skip** exact repeat uploads and preserve existing revisions
+- **Preview** conflicting chapter serials before upload
 - **Report** detailed upload summaries with success/failure counts
 
 ### Status Types
@@ -352,8 +354,8 @@ Each volume configuration includes:
    - Check that the novel ID and volume number are correct
 
 3. **Chapter Already Exists**
-   - This is normal behavior when resume is enabled (default)
-   - Use `--no-resume` to process all chapters regardless of upload status
+   - Exact copies are skipped and changed existing chapters are reported before upload
+   - Review the conflict preview, then resolve any differences in the translation workspace
 
 4. **File Not Found**
    - Ensure the base directory is correct

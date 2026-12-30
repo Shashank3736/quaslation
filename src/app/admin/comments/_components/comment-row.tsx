@@ -13,7 +13,7 @@ import type { CommentRowProps } from "../types";
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { DeleteDialog } from "./delete-dialog";
 
-export function CommentRow({ comment }: CommentRowProps) {
+export function CommentRow({ comment, canDelete }: CommentRowProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
   const { toast } = useToast();
@@ -131,25 +131,25 @@ export function CommentRow({ comment }: CommentRowProps) {
                 </>
               )}
             </Button>
-            <Button
+            {canDelete && <Button
               variant="destructive"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
             >
               <Trash2 className="h-4 w-4 mr-1" />
               Delete
-            </Button>
+            </Button>}
           </div>
         </TableCell>
       </TableRow>
 
       {/* Delete Confirmation Dialog */}
-      <DeleteDialog
+      {canDelete && <DeleteDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         commentId={comment.id}
         commentContent={comment.content}
-      />
+      />}
     </>
   );
 }

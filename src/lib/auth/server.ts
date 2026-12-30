@@ -1,5 +1,6 @@
 import "server-only";
 
+import { hasWorkspace } from "./workspaces";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { profile } from "@/lib/db/schema";
@@ -44,4 +45,16 @@ export async function requireAdminProfile(): Promise<CurrentProfile> {
     throw new Error("Admin access required");
   }
   return current;
+}
+
+export async function getWorkspaceProfile(area: "contributor" | "moderator") {
+  const current = await getCurrentProfile();
+  if (!current || !(await hasWorkspace(current.id, area))) return null;
+  return current;
+}
+
+export async function verifiedRecipient() {
+  const user = await getCurrentUser();
+  if (!user?.email || !user.email_confirmed_at) return null;
+  return { id: user.id, email: user.email.trim().toLowerCase() };
 }

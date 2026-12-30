@@ -17,7 +17,7 @@ export function StatusBadge({ status, className, ...props }: StatusBadgeProps) {
   const labelMap = {
     published: "Published",
     draft: "Draft",
-    premium: "Premium",
+    premium: "Early access",
     free: "Free",
   }
 

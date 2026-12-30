@@ -1,3 +1,4 @@
+import { ReaderSession } from "@/components/reader/session";
 import React from "react";
 import Navbar from "../_components/navbar";
 import GoogleAdsenseWrapper from "@/components/system/google-adsense-wrapper";
@@ -16,6 +17,7 @@ export default async function MainLayout({
       <GoogleAdsenseWrapper
         pId={process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_ID || ""}
       />
+      <ReaderSession owner={profile?.id ?? null} />
       <Navbar
         user={
           profile
@@ -29,7 +31,7 @@ export default async function MainLayout({
             : null
         }
       />
-      <main className="grow mx-4">{children}</main>
+      <main className="grow min-w-0 mx-4 [overflow-wrap:anywhere] [&_.brutal-touch-target]:max-w-full [&_.brutal-touch-target]:whitespace-normal [&_.brutal-touch-target]:h-auto [&_.brutal-touch-target]:min-h-11">{children}</main>
       <FooterComponent />
     </div>
   );

@@ -1,0 +1,77 @@
+.reader {
+  --paper: hsl(var(--background));
+  --ink: hsl(var(--foreground));
+  background: var(--paper);
+  color: var(--ink);
+  isolation: isolate;
+  border-radius: 1rem;
+  box-shadow: 0 5px 40px #1118270d;
+}
+.reader[data-theme="Light"] { --paper: #fffefa; --ink: #20242e; color-scheme: light; }
+.reader[data-theme="Sepia"] { --paper: #f6ecd8; --ink: #463728; color-scheme: light; }
+.reader[data-theme="Dark"] { --paper: #181b23; --ink: #e4e1d9; color-scheme: dark; }
+body:has(.reader) nav[aria-label="Main navigation"] { position: static; }
+body:has(.reader[data-focus="true"]) nav[aria-label="Main navigation"],
+body:has(.reader[data-focus="true"]) footer { display: none; }
+.reader[data-focus="true"] { box-shadow: 0 0 0 100vmax var(--paper); min-height: 100dvh; }
+.reader-tools {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  background: var(--paper);
+  padding: .4rem clamp(.5rem, 2vw, 1.6rem);
+  font: 500 .875rem/1.4 system-ui, sans-serif;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  border-radius: 1rem 1rem 0 0;
+}
+.reader-tools progress {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 3px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  accent-color: var(--ink);
+}
+.reader-tools progress::-webkit-progress-bar { background: transparent; }
+.reader-tools progress::-webkit-progress-value { background: var(--ink); }
+.reader-panel {
+  position: absolute;
+  right: -2.6rem;
+  top: calc(100% + .6rem);
+  width: min(21rem, 100vw - 4.5rem);
+  max-height: 75dvh;
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: .9rem;
+  box-shadow: 0 12px 48px #0002;
+  padding: 1.2rem;
+}
+.reader-column {
+  margin: 0 auto;
+  padding-block: clamp(2rem, 6vw, 5rem);
+  width: min(var(--reader-width), 100% - clamp(2rem, 7vw, 6rem));
+  font: var(--reader-size)/var(--reader-line) var(--reader-font);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.reader-column article :is(p, blockquote, pre, ul, ol, table, img, [data-passage]) { margin-block: var(--reader-gap); }
+.reader-column article :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.5em .6em; font-size: 1.25em; font-weight: 600; }
+.reader-column article :is(pre,table) { display: block; overflow-x: auto; }
+.reader-column article a { text-decoration: underline; }
+.reader-column article :is(ul,ol) { padding-inline-start: 1.4em; list-style: revert; }
+.reader-column article blockquote { padding-left: 1em; border-left: 2px solid currentColor; }
+.reader-column article hr { margin: 2em auto; width: 25%; opacity: .4; }
+.reader-message {
+  position: sticky;
+  bottom: .6rem;
+  background: var(--paper);
+  padding: .8rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: .75rem;
+  text-align: center;
+  font-size: .9rem;
+  box-shadow: 0 4px 20px #0001;
+}

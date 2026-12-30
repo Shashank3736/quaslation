@@ -20,27 +20,25 @@ import Link from 'next/link'
 import { createNovel } from './actions'
 import { markdownToHtml } from '@/lib/utils'
 import AutoResizeTextarea from '@/components/auto-resize-textarea'
+import { CatalogFields } from '../catalog-fields'
+import { emptyNovelCatalogInput, novelFormSchema } from '@/lib/novel-catalog-input'
 
-export const createNovelSchema = z.object({
-  title: z.string().min(2),
-  description: z.string().min(2),
-  thumbnail: z.url().or(z.literal(""))
-});
 
 export default function CreateNovelForm() {
   const [preview, setPreview] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const form = useForm<z.infer<typeof createNovelSchema>>({
-    resolver: zodResolver(createNovelSchema),
+  const form = useForm<z.infer<typeof novelFormSchema>>({
+    resolver: zodResolver(novelFormSchema),
     defaultValues: {
       title: '',
       description: '',
-      thumbnail: ''
+      thumbnail: '',
+      ...emptyNovelCatalogInput,
     }
   })
 
-  const onSubmit = async (values: z.infer<typeof createNovelSchema>) => {
+  const onSubmit = async (values: z.infer<typeof novelFormSchema>) => {
     setSubmitting(true)
     const newNovelData = await createNovel(values)
     if (newNovelData.slug) {
@@ -55,9 +53,11 @@ export default function CreateNovelForm() {
         variant: "destructive"
       })
     }
-    form.reset()
+    if (newNovelData.slug) {
+      form.reset()
+      setPreview('')
+    }
     setSubmitting(false)
-    setPreview('')
   }
 
   return (
@@ -121,6 +121,7 @@ export default function CreateNovelForm() {
             />
           </div>
         </div>
+        <CatalogFields />
         <Button type="submit" variant="primary" disabled={submitting}>Submit</Button>
       </form>
     </Form>

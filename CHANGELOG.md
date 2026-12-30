@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - Unreleased
+
+### Added
+- Per-novel team invitations, translation drafts, provider limits, glossaries and revision review. Administrators choose the version to publish.
+- Scheduled chapter releases with ordered catch-up, free early access for members and timed public access.
+- Novel follows, an in-app inbox, Discord release delivery and per-novel RSS feeds.
+- Searchable catalog metadata, staff picks, recommendations, favorites, reviews, reader profiles, privacy settings and moderation.
+- An adjustable chapter reader with fullscreen, paragraph-level resume, device sync, optional guest imports and rereading that preserves your place.
+- A private library with saved novels, reading activity, follow controls and Continue Reading across the site.
+- A generated 1,061-chapter rehearsal dataset, full catalog import, anonymous archive reconciliation, release preflight and a cutover and recovery guide.
+
+### Changed
+- Registration starts fresh with Supabase Auth. Former Clerk accounts and permissions do not transfer.
+- Historical discussions appear as anonymous, read-only comments. Hidden comments stay hidden.
+- Published corrections use a new revision and retain the existing URL and release date.
+
+### Fixed
+- Imported chapters refresh public listings when they unlock without sending historical Discord alerts.
+- Deployment and snapshot identifiers separate cached data between release rehearsals.
+- Catalog searches cover aliases, credits and terms. Long archived discussions now have page navigation.
+
 ## [3.0.2] - 2025-11-04
 
 ### Fixed

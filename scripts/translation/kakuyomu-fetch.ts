@@ -94,7 +94,6 @@ async function main() {
 
   console.log(`▶ Episodes to fetch: ${slice.length} (concurrency=${concurrency}, delayMs=${delayMs})`);
 
-  let counterGlobalSerial = 0;
   const perVolumeAccumulator = new Map<number, ChapterEntry[]>();
 
   await withConcurrency(slice, concurrency, delayMs, async (task, idx) => {
@@ -105,21 +104,21 @@ async function main() {
     const text = htmlToText(htmlClean);
     const md = htmlToMarkdown(htmlClean);
 
-    // assign serial global and number per volume
-    counterGlobalSerial += 1;
+    // Assign these from source order. Workers can finish in any order.
     const currentList = perVolumeAccumulator.get(task.volumeNumber) || [];
-    const chapterNumber = currentList.length + 1;
+    const chapterNumber = tasks.slice(0, idx).filter(item => item.volumeNumber === task.volumeNumber).length + 1;
 
     const entry: ChapterEntry = {
       premium: false,
       slug: `episode-${task.episodeId}`,
-      serial: counterGlobalSerial,
+      serial: idx + 1,
       number: chapterNumber,
       title: parsed.title || task.titleFromToc,
       createdAt: parsed.publishedAt || new Date().toISOString(),
       publishedAt: parsed.publishedAt || new Date().toISOString(),
       updatedAt: parsed.updatedAt || parsed.publishedAt || new Date().toISOString(),
       richText: { text, html: htmlClean, markdown: md },
+      sourceText: md,
       source: {
         url: task.url,
         episodeId: task.episodeId,
@@ -136,7 +135,7 @@ async function main() {
   // Write per-volume files and build volumes meta
   const volumeMetas: VolumeMeta[] = [];
   for (const v of work.volumes) {
-    const chapters = perVolumeAccumulator.get(v.number) || [];
+    const chapters = (perVolumeAccumulator.get(v.number) || []).sort((a, b) => a.serial - b.serial);
     const volJson: VolumeJson = {
       workId: work.workId,
       volume: { number: v.number, title: v.title },

@@ -6,7 +6,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { shortifyString, timeAgo } from "@/lib/utils"
 import Link from "next/link"
 import { getReleases } from "@/lib/db/query"
-import { createFrequentCachedQuery, CACHE_TAGS } from "@/lib/cache"
+
 import { PostListClient } from "./post-list-client"
 
 type ChapterDetail = Awaited<ReturnType<typeof getReleases>>[number]
@@ -17,7 +17,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
       {premium ? (
         <div className="flex items-center mb-2">
           <H3 className="mr-2">Chapter {chapter.number}: {chapter.title}</H3>
-          <Badge>Coming Soon</Badge>
+          <Badge>Early access</Badge>
         </div>
       ) : (
         <H3 className="mb-2">Chapter {chapter.number}: {chapter.title}</H3>
@@ -55,20 +55,13 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
 
 ChapterItem.displayName = 'ChapterItem'
 
-// Create cached query for releases with 1 hour revalidation
-const getCachedReleases = createFrequentCachedQuery(
-  getReleases,
-  [CACHE_TAGS.releases.all, CACHE_TAGS.chapter.all],
-  ['releases']
-)
-
 interface PostListServerProps {
   premium?: boolean
 }
 
 export async function PostListServer({ premium = false }: PostListServerProps) {
   // Fetch initial data on the server with caching
-  const initialChapters = await getCachedReleases({ skip: 0, premium })
+  const initialChapters = await getReleases({ skip: 0, premium })
 
   return (
     <PostListClient 

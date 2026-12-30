@@ -67,3 +67,66 @@ jobs:
           DIRECT_URL: "postgres://dummy:dummy@localhost:5432/dummy"
           NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321"
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "dummy-publishable-key"
+
+  migration-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      V4_REHEARSAL_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      RELEASE_CRON_SECRET: "local-release-fixture-for-ci-only"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".node-version"
+          cache: "npm"
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+      - name: Start disposable Supabase with Auth
+        run: supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Apply committed migrations and rehearse the import
+        run: |
+          DIRECT_URL="$V4_REHEARSAL_URL" npm run db:migrate
+          npm run db:rehearse
+      - name: Restore the fixture into a fresh database and verify again
+        run: |
+          docker exec supabase_db_quaslation pg_dump -U postgres -d postgres --data-only --schema=public > "$RUNNER_TEMP/fixture.sql"
+          cp scripts/output/v4/fixture.json "$RUNNER_TEMP/before.json"
+          supabase db reset --no-seed --yes
+          DIRECT_URL="$V4_REHEARSAL_URL" npm run db:migrate
+          docker exec -i supabase_db_quaslation psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < "$RUNNER_TEMP/fixture.sql"
+          V4_EXPECT_RESTORE=1 npm run db:rehearse
+          cmp "$RUNNER_TEMP/before.json" scripts/output/v4/fixture.json
+      - name: Check release settings and restored migration history
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          V4_REHEARSAL_MODE: "1"
+          V4_CACHE_EPOCH: fixture-${{ github.run_id }}
+        run: |
+          export DIRECT_URL="$V4_REHEARSAL_URL" POSTGRES_URL="$V4_REHEARSAL_URL"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(supabase status -o json | jq -er '.PUBLISHABLE_KEY // .ANON_KEY')
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          npm run release:preflight -- local
+      - name: Verify passage anchors, account isolation and stale saves
+        run: npm run test:reading
+      - name: Verify assignments and revocation
+        run: npm run test:team
+      - name: Verify ordered releases, timed unlocks and retries
+        run: npm run test:releases
+      - name: Exercise Supabase account flows and team UI
+        run: |
+          npx playwright-core install --with-deps chromium --only-shell
+          export POSTGRES_URL="$V4_REHEARSAL_URL"
+          export NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$(supabase status -o json | jq -er '.PUBLISHABLE_KEY // .ANON_KEY')
+          export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          npm run build
+          node_modules/.bin/next start -H 127.0.0.1 -p 3000 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ >/dev/null
+          npm run test:accounts

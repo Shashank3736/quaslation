@@ -1,3 +1,4 @@
+import { requireAdminProfile } from "@/lib/auth/server";
 import { getChapters } from '@/lib/db/query';
 import { notFound } from 'next/navigation';
 import React from 'react'
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
 const AdminNovelChapters = async({ params, searchParams }:{ params: Promise<{ novelId: string }>, searchParams: Promise<{ page?: string }>}) => {
+  await requireAdminProfile();
   const paramsResolved = await params;
   const searchParamsResolved = await searchParams;
 

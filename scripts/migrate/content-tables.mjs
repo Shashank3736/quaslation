@@ -1,0 +1,52 @@
+export const TABLES = [
+  {
+    name: "RichText",
+    file: "rich-text.json",
+    columns: ["id", "text", "html", "markdown"],
+  },
+  {
+    name: "Novel",
+    file: "novel.json",
+    columns: [
+      "id",
+      "slug",
+      "title",
+      "thumbnail",
+      "createdAt",
+      "publishedAt",
+      "updatedAt",
+      "richTextId",
+    ],
+  },
+  {
+    name: "Volume",
+    file: "volume.json",
+    columns: [
+      "id",
+      "createdAt",
+      "publishedAt",
+      "updatedAt",
+      "number",
+      "title",
+      "novelId",
+    ],
+  },
+  {
+    name: "Chapter",
+    file: "chapter.json",
+    columns: [
+      "id",
+      "premium",
+      "slug",
+      "novelId",
+      "volumeId",
+      "serial",
+      "number",
+      "title",
+      "createdAt",
+      "publishedAt",
+      "updatedAt",
+      "richTextId",
+    ],
+  },
+];

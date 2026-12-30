@@ -1,13 +1,14 @@
 "use client"
 
 import Link from 'next/link'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getData } from './actions'
+import React, { useMemo, useState } from 'react'
+import type { getNovelChapters } from '@/lib/db/query'
+import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import H2 from '@/components/typography/h2'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
-type Chapters = Awaited<ReturnType<typeof getData>>
+type Chapters = Awaited<ReturnType<typeof getNovelChapters>>
 type Volumes = {
   number: number;
   title: string | null;
@@ -16,6 +17,7 @@ type Volumes = {
     title: string;
     slug: string;
     premium: boolean;
+    publicAt: Date | null;
   }[]
 }[]
 
@@ -42,22 +44,24 @@ const ChapterLink = React.memo<{
     title: string;
     slug: string;
     premium: boolean;
+    publicAt: Date | null;
   };
 }>(({ novelSlug, chapter }) => (
   <Link
     key={chapter.slug}
-    href={`${novelSlug}/${chapter.slug}`}
-    className="group flex items-center justify-between p-3 rounded-lg border border-border bg-card hover:bg-accent/50 hover:border-primary/50 transition-all duration-200"
+    href={`/novels/${novelSlug}/${chapter.slug}`}
+    className="group flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border border-border bg-card hover:bg-accent/50 hover:border-primary/50 transition-all duration-200"
   >
-    <div className="flex-1 min-w-0">
-      <div className="font-medium truncate">
+    <div className="min-w-0 grow basis-32">
+      <div className="font-medium">
         {chapter.number}. {chapter.title}
       </div>
     </div>
     {chapter.premium && (
-      <Badge className="ml-2 bg-gradient-to-r-indigo-violet text-white">
-        Premium
-      </Badge>
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <Badge className="bg-gradient-to-r-indigo-violet text-white">Early access</Badge>
+        {chapter.publicAt ? <time className="text-xs text-muted-foreground" dateTime={new Date(chapter.publicAt).toISOString()}>Unlocks {new Date(chapter.publicAt).toUTCString()}</time> : <span className="text-xs text-muted-foreground">Unlock date pending</span>}
+      </div>
     )}
   </Link>
 ))
@@ -89,77 +93,29 @@ const VolumeCard = React.memo<{
 
 VolumeCard.displayName = 'VolumeCard'
 
-export default function ChapterList({ novelId, novelSlug, data }:{ novelId: number, novelSlug: string, data: Chapters }) {
-  const NOVEL_CHAPTERS_LIMIT = 50;
-  const [chapters, setChapters] = useState<Chapters>(data)
-  const [loading, setLoading] = useState(false)
-  const [more, setMore] = useState<Boolean>(data.length === NOVEL_CHAPTERS_LIMIT)
-  const loader = useRef(null);
+const PAGE_SIZE = 100;
 
-  const volumes = useMemo(() => getVolumes(chapters, []), [chapters]);
-
-  const fetchChapters = useCallback(async ({ skip }:{ skip: number }) => {
-    if (loading || !more) return;
-    setLoading(true)
-    
-    const data = await getData({ novelId, skip, slug: novelSlug });
-    if(data.length < NOVEL_CHAPTERS_LIMIT) {
-      setMore(false)
-    }
-    setChapters(chaps => {
-      if(chaps.length !== skip) return chaps;
-      if(chaps === null || skip === 0) return data;
-      return chaps.concat(data);
-    })
-    setLoading(false)
-  }, [novelId, loading, more, novelSlug])
-  
-  const handleObserver = useCallback((entries: IntersectionObserverEntry[]) => {
-    const target = entries[0];
-    if (target.isIntersecting) {
-      fetchChapters({ skip: chapters.length });
-    }
-  }, [fetchChapters, chapters.length]);
-  useEffect(() => {
-    const options = {
-      root: null,
-      rootMargin: "20px",
-      threshold: 1.0
-    };
-
-    const observer = new IntersectionObserver(handleObserver, options);
-    if (loader.current) {
-      observer.observe(loader.current)
-    }
-
-    const current = loader.current
-
-    return () => {
-      if (current) {
-        observer.unobserve(current)
-      }
-    }
-  }, [handleObserver]);
+export default function ChapterList({ novelSlug, data }: { novelSlug: string, data: Chapters }) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const matches = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return data;
+    return data.filter(row => row.title.toLowerCase().includes(term) || String(row.number) === term);
+  }, [data, query]);
+  const volumes = useMemo(() => getVolumes(matches.slice(0, limit), []), [matches, limit]);
 
   return (
-    <div className='space-y-6'>
+    <div className="space-y-6">
+      <Input type="search" aria-label="Search published chapters" placeholder="Search by chapter title or number"
+        value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE_SIZE); }} />
+      {!matches.length && <p role="status">{query.trim() ? "No matching chapters." : "No published chapters yet."}</p>}
       {volumes.map(volume => (
         <VolumeCard key={volume.number} volume={volume} novelSlug={novelSlug} />
       ))}
-      {more ? (
-        <div ref={loader} className="h-12 flex items-center justify-center">
-          <div className="text-muted-foreground">
-            {loading ? (
-              <div className="flex items-center gap-2">
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
-                Loading more chapters...
-              </div>
-            ) : (
-              <div className="text-sm">Scroll to load more</div>
-            )}
-          </div>
-        </div>
-      ): null}
+      {matches.length > limit && (
+        <Button variant="outline" onClick={() => setLimit(count => count + PAGE_SIZE)}>Show more chapters</Button>
+      )}
     </div>
-  )
+  );
 }

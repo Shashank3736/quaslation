@@ -60,10 +60,10 @@ const DEFAULT_ROLE_CACHE_TTL = 3600;
 /**
  * Generate cache key for user role
  * @param userId - User identifier
- * @returns Cache key in format: role:${userId}
+ * Scope grants to a single Supabase project and deployment environment.
  */
 function getRoleCacheKey(userId: string): string {
-  return `role:${userId}`;
+  return `v4:${process.env.NEXT_PUBLIC_SUPABASE_URL}:${process.env.VERCEL_ENV ?? "local"}:role:${userId}`;
 }
 
 /**

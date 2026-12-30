@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Client } from '@gradio/client';
 import dotenv from 'dotenv';
+import { markdownToHtml, markdownToText } from '@/lib/utils';
 
 import type { ChapterEntry, IndexJson, VolumeJson } from './types';
 import { ensureDir, joinOut, volumeFileName, writeJson, writeJsonPretty } from './utils/io';
@@ -247,15 +248,16 @@ async function processWork(baseDir: string, work: string, args: Args): Promise<v
         }
       }
 
-      // Translate title and richText.text only
+      // Preserve the fetched source and derive all rendered fields from the same translated Markdown.
       try {
+        ch.sourceText ||= ch.richText.markdown || ch.richText.text;
         const newTitle = await translateWithRetry(ch.title);
-        const newText = await translateWithRetry(ch.richText.text);
+        const newMarkdown = await translateWithRetry(ch.sourceText);
 
-        // Mutate in place
         ch.title = newTitle;
-        ch.richText.text = newText;
-        // html and markdown left unchanged by requirement
+        ch.richText.markdown = newMarkdown;
+        ch.richText.html = await markdownToHtml(newMarkdown);
+        ch.richText.text = await markdownToText(newMarkdown);
 
         progress.chapters[ch.slug] = {
           sourceHash,
