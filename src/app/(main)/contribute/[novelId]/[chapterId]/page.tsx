@@ -11,5 +11,5 @@ export default async function WorkPage({ params }: { params: Promise<{ novelId: 
   if (!actor || ![novelId, chapterId].every(id => Number.isInteger(id) && id > 0 && id <= 2147483647)) notFound();
   const workspace = await revisionWorkspace(actor.id, chapterId, novelId);
   if (!workspace) notFound();
-  return <RevisionPanel data={workspace} back="/contribute" />;
+  return <div className="px-4 sm:px-6"><RevisionPanel data={workspace} back="/contribute" /></div>;
 }

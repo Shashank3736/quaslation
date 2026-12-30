@@ -52,7 +52,7 @@ export default function RootLayout({
           content="svaU0xF5ivT3-P7QtnP9EpUKJ1rz5kXJeP0n3QwrlXk"
         />
       </head>
-      <body className={`${inter.className} ${manrope.variable} ${newsreader.variable}`}>
+      <body className={`${inter.className} ${manrope.variable} ${newsreader.variable} bg-[#FBF8F3] text-[#1D1A24] dark:bg-[#111015] dark:text-[#F3EFE7]`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

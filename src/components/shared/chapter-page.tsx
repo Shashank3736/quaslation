@@ -39,7 +39,7 @@ export const ChapterPage = async ({
   const volumeLabel = chapter.volumeNumber >= 0 ? `Volume ${chapter.volumeNumber}` : ''
 
   return (
-    <div className="-mx-4 flex flex-1 flex-col bg-[#FBF8F3] font-[family-name:var(--font-manrope)] text-[#1D1A24] selection:bg-[#DCE7FF] selection:text-[#15245A] dark:bg-[#111015] dark:text-[#F3EFE7] dark:selection:bg-[#2B3A66] dark:selection:text-[#EEF2FF]">
+    <div className="flex w-full flex-1 flex-col bg-[#FBF8F3] font-[family-name:var(--font-manrope)] text-[#1D1A24] selection:bg-[#DCE7FF] selection:text-[#15245A] dark:bg-[#111015] dark:text-[#F3EFE7] dark:selection:bg-[#2B3A66] dark:selection:text-[#EEF2FF]">
       {chapter.content === null ? (
         <article aria-labelledby="chapter-title" className="border-b border-[#E7E0D6] bg-[#FBF8F3] dark:border-[#272531] dark:bg-[#111015]">
           <div className="mx-auto w-full max-w-[720px] px-4 py-12 sm:px-6 sm:py-16">
