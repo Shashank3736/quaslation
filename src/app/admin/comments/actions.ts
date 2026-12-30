@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { eq, desc } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { SITE_LOGO } from "@/lib/brand.mjs";
 import {
   comment as commentTable,
   profile as profileTable,
@@ -48,7 +49,7 @@ export async function getAllCommentsAdmin(): Promise<AdminComment[]> {
         username: row.profile?.username ?? null,
         firstName: row.profile?.firstName ?? null,
         lastName: row.profile?.lastName ?? null,
-        imageUrl: row.profile?.imageUrl || "/icon.jpg",
+        imageUrl: row.profile?.imageUrl || SITE_LOGO,
       },
       novel: row.novel || {
         id: 0,

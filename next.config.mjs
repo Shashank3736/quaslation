@@ -1,8 +1,18 @@
 import createMDX from '@next/mdx'
+import { SITE_FAVICON, SITE_LOGO } from './src/lib/brand.mjs'
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   pageExtensions: ['js', 'jsx', 'md', 'mdx', 'ts', 'tsx'],
+  // Keep saved cover URLs and older feed readers working.
+  async rewrites() {
+    return [
+      { source: '/icon.jpg', destination: SITE_LOGO },
+      { source: '/logo/logo.jpg', destination: SITE_LOGO },
+      { source: '/logo/quaslation.png', destination: SITE_LOGO },
+      { source: '/favicon.ico', destination: SITE_FAVICON },
+    ]
+  },
   // Enable client-side router cache reuse for a limited time on navigation
   experimental: {
     staleTimes: {

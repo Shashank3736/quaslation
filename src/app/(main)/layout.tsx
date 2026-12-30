@@ -13,7 +13,7 @@ export default async function MainLayout({
   const profile = await getCurrentProfile();
 
   return (
-    <div className="max-w-[1024px] mx-auto flex flex-col min-h-screen bg-pattern dark:bg-vignette">
+    <div className="mx-auto flex min-h-screen max-w-[1024px] flex-col bg-[#FBF8F3] dark:bg-[#111015]">
       <GoogleAdsenseWrapper
         pId={process.env.NEXT_PUBLIC_GOOGLE_ADSENSE_ID || ""}
       />

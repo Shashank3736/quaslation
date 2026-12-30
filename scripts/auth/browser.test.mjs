@@ -38,7 +38,7 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   const { rows: [book] } = await client.query(`
     WITH body AS (INSERT INTO "RichText" (text,html,markdown) VALUES ('','','') RETURNING id)
     INSERT INTO "Novel" (title,slug,"richTextId",thumbnail)
-    SELECT $1,$1,id,'/icon.jpg' FROM body RETURNING id, "richTextId"`, [novelSlug]);
+    SELECT $1,$1,id,'/logo/jellyfish-v4.png' FROM body RETURNING id, "richTextId"`, [novelSlug]);
   await client.query('INSERT INTO "Volume" ("novelId",number) VALUES ($1,1)', [book.id]);
   t.after(async () => {
     await browser.close();

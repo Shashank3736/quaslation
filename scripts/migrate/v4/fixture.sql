@@ -15,7 +15,7 @@ SELECT id, body, '<p>' || body || '</p>', body FROM (VALUES
 ) AS stories(id, body);
 
 INSERT INTO "Novel" (id, slug, title, thumbnail, "createdAt", "publishedAt", "updatedAt", "richTextId")
-VALUES (17, 'a-boy-who-was-left-behind-in-a-dungeon', 'Rehearsal Novel', '/icon.jpg',
+VALUES (17, 'a-boy-who-was-left-behind-in-a-dungeon', 'Rehearsal Novel', '/logo/jellyfish-v4.png',
         '2024-01-01', '2024-01-02', '2024-02-01', 31);
 
 INSERT INTO "Volume" (id, "novelId", number, title, "createdAt", "publishedAt", "updatedAt") VALUES

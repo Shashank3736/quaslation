@@ -7,6 +7,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
+import { SITE_LOGO } from "@/lib/brand.mjs";
 import { timeAgo, truncateText } from "@/lib/utils";
 import { toggleCommentVisibilityAdmin } from "../actions";
 import type { CommentRowProps } from "../types";
@@ -75,7 +76,7 @@ export function CommentRow({ comment, canDelete }: CommentRowProps) {
               alt={userDisplayName}
               width={32}
               height={32}
-              className="rounded-full border-2 border-black dark:border-white"
+              className={comment.user.imageUrl === SITE_LOGO ? undefined : "rounded-full border-2 border-black dark:border-white"}
             />
             <span className="text-sm font-medium">{userDisplayName}</span>
           </div>

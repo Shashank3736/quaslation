@@ -14,7 +14,7 @@ FROM bodies;
 -- Six dated novels, ten undated novels with chapters and three empty titles.
 INSERT INTO "Novel"(id,title,slug,thumbnail,"richTextId","publishedAt")
 SELECT n, 'Rehearsal novel ' || n, 'test-book-' || n,
-  CASE WHEN n <= 9 THEN '/icon.jpg' END, n,
+  CASE WHEN n <= 9 THEN '/logo/jellyfish-v4.png' END, n,
   CASE WHEN n <= 6 THEN timestamp '2024-01-01' END
 FROM generate_series(1,19) AS n;
 

@@ -1,5 +1,6 @@
 import "server-only";
 import RSS from "rss";
+import { SITE_LOGO } from "@/lib/brand.mjs";
 import { publicFeed } from "@/lib/db/query";
 
 export async function renderFeed(req: Request, novelSlug?: string) {
@@ -7,7 +8,7 @@ export async function renderFeed(req: Request, novelSlug?: string) {
   const chapters = await publicFeed(novelSlug);
   const feed = new RSS({
     title: "Quaslation", description: "Public chapter releases",
-    site_url: url.origin, feed_url: url.href, image_url: `${url.origin}/icon.jpg`,
+    site_url: url.origin, feed_url: url.href, image_url: `${url.origin}${SITE_LOGO}`,
     categories: [...new Set(chapters.map(row => row.novelSlug))],
   });
   for (const row of chapters) {

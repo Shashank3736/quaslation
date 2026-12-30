@@ -3,6 +3,7 @@
 import { guestEntries } from "../reader/storage";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NovelCover } from "@/components/shared/novel-cover";
@@ -14,6 +15,14 @@ type Recommendation = {
   publicChapterCount: number; totalChapterCount: number | null; publicProgress: number | null;
   nextUnlockAt: string | null; ratingAverage: number | null; ratingCount: number; staffPick: boolean;
 };
+
+function statusLabel(status: string) {
+  return status === "UNKNOWN" ? "Status unknown" : status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function plainText(value: string) {
+  return value.replace(/\\n|\\r/g, " ").replace(/\s+/g, " ").trim();
+}
 
 export function NovelVisitTracker({ novelId, guest }: { novelId: number; guest: boolean }) {
   useEffect(() => {
@@ -29,7 +38,17 @@ export function NovelVisitTracker({ novelId, guest }: { novelId: number; guest: 
   return null;
 }
 
-export function RecommendedNovels({ currentNovelId, title = "Picked for your next read" }: { currentNovelId?: number; title?: string }) {
+export function RecommendedNovels({
+  currentNovelId,
+  title = "Picked for your next read",
+  variant = "default",
+  limit = 6,
+}: {
+  currentNovelId?: number;
+  title?: string;
+  variant?: "default" | "editorial";
+  limit?: number;
+}) {
   const [items, setItems] = useState<Recommendation[]>([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -68,14 +87,62 @@ export function RecommendedNovels({ currentNovelId, title = "Picked for your nex
           const difference = affinity(b) - affinity(a);
           return difference || (baseline.get(a.id) ?? 0) - (baseline.get(b.id) ?? 0);
         });
-        setItems(ranked.slice(0, 6));
+        setItems(ranked.slice(0, limit));
       })
       .catch(() => { if (active) setItems([]); })
       .finally(() => { if (active) setLoaded(true); });
     return () => { active = false; };
-  }, [currentNovelId]);
+  }, [currentNovelId, limit]);
 
   if (loaded && items.length === 0) return null;
+
+  if (variant === "editorial") {
+    const skeletonCount = Math.max(1, Math.min(limit, 4));
+    return <section className="border-b border-[#E7E0D6] dark:border-[#272531]" aria-labelledby="homepage-recommendations" aria-busy={!loaded}>
+      <div className="mx-auto w-full max-w-[1024px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl">
+            <h2 id="homepage-recommendations" className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-4xl">{title}</h2>
+            <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7] sm:text-[15px]">Editorial picks and reader favorites from across the catalog.</p>
+          </div>
+          <Link href="/novels" className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[3px] text-sm font-semibold text-[#3F52CE] underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:text-[#9FB0FF] dark:focus-visible:outline-[#93A5FF] sm:self-auto">
+            Explore all novels <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {!loaded ? <>
+          <span className="sr-only">Loading recommendations…</span>
+          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4" aria-hidden="true">
+            {Array.from({ length: skeletonCount }).map((_, index) => <div key={index} className="flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 dark:border-[#302E3A] dark:bg-[#1B1A22] sm:gap-3 sm:p-3">
+              <div className="aspect-[2/3] w-full animate-pulse rounded-[3px] bg-[#EFEAE3] dark:bg-[#25242F]" />
+              <div className="h-3 w-1/3 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
+              <div className="h-5 w-4/5 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
+              <div className="hidden h-4 w-full animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F] sm:block" />
+              <div className="mt-auto h-px w-full bg-[#EEE8DF] dark:bg-[#2C2A35]" />
+            </div>)}
+          </div>
+        </> : <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          {items.map(item => <Link key={item.id} href={`/novels/${item.slug}`} title={item.title} className="group flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 transition-colors hover:border-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:border-[#302E3A] dark:bg-[#1B1A22] dark:hover:border-[#93A5FF] dark:focus-visible:outline-[#93A5FF] sm:gap-3 sm:p-3">
+            <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[3px] border border-[#E4DDD3] bg-[#F1EDE7] dark:border-[#34323F] dark:bg-[#24232E]">
+              <NovelCover src={item.thumbnail} fallback="brand" alt={`Cover art for ${item.title}`} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+              {item.nextUnlockAt && <span className="absolute bottom-2 left-2 inline-flex rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold leading-none text-[#2947B5] shadow-sm backdrop-blur dark:bg-[#14131A]/95 dark:text-[#B9C9FF]" title={`Next public unlock ${new Date(item.nextUnlockAt).toLocaleDateString()}`}>Early access</span>}
+            </div>
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-[#746D7D] dark:text-[#A8A3B5] sm:text-[11px] sm:tracking-[0.12em]">{item.genres[0] ?? item.tags[0] ?? "Translated fiction"}</span>
+              {item.ratingAverage !== null && <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#655F6D] dark:text-[#AAA5B7] sm:text-xs" aria-label={`Rated ${item.ratingAverage.toFixed(1)} out of 5 from ${item.ratingCount} public ${item.ratingCount === 1 ? "rating" : "ratings"}`}>★ {item.ratingAverage.toFixed(1)}</span>}
+            </div>
+            <h3 className="line-clamp-2 font-[family-name:var(--font-newsreader)] text-[1.1rem] font-semibold leading-snug tracking-[-0.01em] transition-colors group-hover:text-[#3F52CE] dark:group-hover:text-[#A9B9FF] sm:text-xl">{item.title}</h3>
+            {item.description && <div className="hidden sm:block"><p className="line-clamp-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">{plainText(item.description)}</p></div>}
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-[#EEE8DF] px-0.5 pt-3 text-[10px] font-medium leading-4 text-[#746D7D] dark:border-[#2C2A35] dark:text-[#A8A3B5]">
+              <span className="whitespace-nowrap tabular-nums">{item.publicChapterCount} public {item.publicChapterCount === 1 ? "chapter" : "chapters"}</span>
+              <span className="shrink-0">{statusLabel(item.translationStatus)}</span>
+            </div>
+          </Link>)}
+        </div>}
+      </div>
+    </section>;
+  }
+
   return <section className="mt-12" aria-label="Novel recommendations" aria-busy={!loaded}>
     <h2 className="mb-6 text-2xl font-bold text-gradient-indigo-violet">{title}</h2>
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">

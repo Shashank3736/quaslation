@@ -1,13 +1,24 @@
 import type { Metadata } from "next";
-import { AR_One_Sans } from "next/font/google";
+import { AR_One_Sans, Manrope, Newsreader } from "next/font/google";
 import "./_css/globals.css";
 import { ThemeProvider } from "@/components/system/theme-provider";
 import { Toaster } from "@/components/ui/toaster";
 import { Analytics } from "@vercel/analytics/react";
 import GoogleAnalyticsWrapper from "@/components/system/google-analytics-wrapper";
 import NextTopLoader from "nextjs-toploader";
+import { SITE_FAVICON, SITE_LOGO } from "@/lib/brand.mjs";
 
 const inter = AR_One_Sans({ subsets: ["latin"] });
+const manrope = Manrope({
+  subsets: ["latin"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-newsreader",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -17,7 +28,8 @@ export const metadata: Metadata = {
   description:
     "Discover the best fan translations of Asian web novels. Immerse yourself in captivating stories from across Asia.",
   icons: {
-    icon: "/icon.jpg",
+    icon: { url: SITE_FAVICON, type: "image/svg+xml", sizes: "any" },
+    apple: SITE_LOGO,
   },
   alternates: {
     canonical: "/",
@@ -40,7 +52,7 @@ export default function RootLayout({
           content="svaU0xF5ivT3-P7QtnP9EpUKJ1rz5kXJeP0n3QwrlXk"
         />
       </head>
-      <body className={inter.className}>
+      <body className={`${inter.className} ${manrope.variable} ${newsreader.variable}`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
