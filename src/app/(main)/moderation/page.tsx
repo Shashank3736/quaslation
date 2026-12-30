@@ -9,20 +9,35 @@ export default async function ModerationPage() {
   const actor = await getWorkspaceProfile("moderator");
   if (!actor) redirect("/");
   const [comments, reports, actions] = await Promise.all([getAllCommentsAdmin(), openCommunityReports(), recentModerationActions()]);
-  return <section className="my-8 space-y-5">
-    <h1 className="text-3xl font-bold">Moderation</h1>
-    <p className="text-muted-foreground">Review reports, discuss context, and record moderation decisions.</p>
-    <div className="space-y-3"><h2 className="text-2xl font-bold">Open reports</h2><ReportQueue reports={reports} /></div>
-    <div className="space-y-3"><h2 className="text-2xl font-bold">Moderation history</h2>
-      {!actions.length ? <p className="text-sm text-muted-foreground">No moderation actions recorded.</p> :
-        <ol className="space-y-2">{actions.map((item, index) => <li key={`${item.target}-${item.targetId}-${item.createdAt.toISOString()}-${index}`} className="rounded border bg-card p-3">
-          <p className="font-semibold">{item.kind.replaceAll("_", " ")} · {item.target.toLowerCase()} #{item.targetId}</p>
-          <p className="text-sm">{item.reason}</p>
-          <time className="text-xs text-muted-foreground">{item.createdAt.toUTCString()}</time>
-        </li>)}</ol>}
+  return (
+    <div className="mx-auto w-full max-w-[960px] px-4 py-12 sm:px-6 sm:py-16">
+      <div className="border-b border-[#E7E0D6] pb-8 dark:border-[#272531]">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#3F52CE] dark:text-[#9FB0FF]">Team workspace</p>
+        <h1 className="mt-2 font-[family-name:var(--font-newsreader)] text-[2.4rem] font-medium leading-[1.05] tracking-[-0.035em] sm:text-[3rem]">Moderation</h1>
+        <p className="mt-3 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7] sm:text-base">Review reports, discuss context, and record moderation decisions.</p>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Open reports</h2>
+        <div className="mt-4"><ReportQueue reports={reports} /></div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Moderation history</h2>
+        {!actions.length ? <div className="mt-4 rounded-[5px] border border-dashed border-[#D8D0C6] p-6 text-sm text-[#655F6D] dark:border-[#34323F] dark:text-[#AAA5B7]">No moderation actions recorded.</div> :
+          <ol className="mt-4 flex flex-col gap-3">{actions.map((item, index) => <li key={`${item.target}-${item.targetId}-${item.createdAt.toISOString()}-${index}`} className="rounded-[5px] border border-[#E4DDD3] bg-white p-4 dark:border-[#302E3A] dark:bg-[#1B1A22]">
+            <p className="text-sm font-semibold">{item.kind.replaceAll("_", " ")} · {item.target.toLowerCase()} #{item.targetId}</p>
+            <p className="mt-1 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">{item.reason}</p>
+            <time className="mt-2 block text-xs text-[#746D7D] dark:text-[#A8A3B5]">{item.createdAt.toUTCString()}</time>
+          </li>)}</ol>}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Recent discussion</h2>
+        <div className="mt-4">
+          {comments.length ? <CommentTable comments={comments} canDelete={actor.role === "ADMIN"} /> : <p className="text-sm text-[#655F6D] dark:text-[#AAA5B7]">No comments yet.</p>}
+        </div>
+      </section>
     </div>
-    <h2 className="text-2xl font-bold">Recent discussion</h2>
-    {comments.length ? <CommentTable comments={comments} canDelete={actor.role === "ADMIN"} />
-      : <p>No comments yet.</p>}
-  </section>;
+  );
 }

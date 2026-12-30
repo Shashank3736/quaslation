@@ -35,17 +35,17 @@ export default function ContactForm() {
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
         <FormField
           control={form.control}
           name="name"
           render={({ field }) => (
-            <FormItem className="space-y-2">
-              <FormLabel className="text-foreground">Name</FormLabel>
+            <FormItem className="space-y-1.5">
+              <FormLabel>Name</FormLabel>
               <FormControl>
-                <Input placeholder='Your name' className="glass border border-primary/15 bg-background/70 backdrop-blur-md" {...field} />
+                <Input placeholder='Your name' {...field} />
               </FormControl>
-              <FormDescription className="text-muted-foreground">Write your name here</FormDescription>
+              <FormDescription>Write your name here</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -54,12 +54,12 @@ export default function ContactForm() {
           control={form.control}
           name="email"
           render={({ field }) => (
-            <FormItem className="space-y-2">
-              <FormLabel className="text-foreground">Email</FormLabel>
+            <FormItem className="space-y-1.5">
+              <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input placeholder='example@xyz.com' className="glass border border-primary/15 bg-background/70 backdrop-blur-md" {...field} />
+                <Input type="email" placeholder='example@xyz.com' {...field} />
               </FormControl>
-              <FormDescription className="text-muted-foreground">Write your email here</FormDescription>
+              <FormDescription>Write your email here</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -68,18 +68,18 @@ export default function ContactForm() {
           control={form.control}
           name="message"
           render={({ field }) => (
-            <FormItem className="space-y-2">
-              <FormLabel className="text-foreground">Message</FormLabel>
+            <FormItem className="space-y-1.5">
+              <FormLabel>Message</FormLabel>
               <FormControl>
-                <Textarea placeholder='Your message' className="glass border border-primary/15 bg-background/70 backdrop-blur-md min-h-[120px]" {...field} />
+                <Textarea placeholder='Your message' className="min-h-[120px]" {...field} />
               </FormControl>
-              <FormDescription className="text-muted-foreground">Write your message here</FormDescription>
+              <FormDescription>Write your message here</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={submiting} className="hover:opacity-90 transition-opacity w-full">
-          Submit
+        <Button type="submit" disabled={submiting} className="w-full">
+          {submiting ? "Sending…" : "Send message"}
         </Button>
       </form>
     </Form>

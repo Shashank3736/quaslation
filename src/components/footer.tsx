@@ -37,7 +37,7 @@ const socialLinks = [
 
 export function FooterComponent() {
   return (
-    <footer className="w-full border-t border-[#E4DDD3] bg-[#FBF8F3] font-[family-name:var(--font-manrope)] text-[#1D1A24] dark:border-[#2C2A36] dark:bg-[#111015] dark:text-[#F3EFE7]">
+    <footer className="w-full border-t border-[#E4DDD3] bg-[#FBF8F3] font-[family-name:var(--font-manrope)] text-[#1D1A24] [.reader-focus_&]:hidden dark:border-[#2C2A36] dark:bg-[#111015] dark:text-[#F3EFE7]">
       <div className="mx-auto flex max-w-[1024px] flex-col gap-7 px-4 py-9 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <Image

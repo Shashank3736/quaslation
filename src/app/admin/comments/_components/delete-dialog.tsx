@@ -71,7 +71,7 @@ export function DeleteDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="my-4 p-4 border-2 border-black dark:border-white rounded-md bg-gray-50 dark:bg-gray-800">
+        <div className="my-4 rounded-[4px] border border-[#E4DDD3] bg-[#FBF8F3] p-4 dark:border-[#302E3A] dark:bg-[#14131A]">
           <p className="text-sm text-foreground">{truncatedContent}</p>
         </div>
 

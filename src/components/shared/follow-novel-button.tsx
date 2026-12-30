@@ -15,9 +15,9 @@ export function FollowNovelButton({
   return <form action={setNovelFollow}>
     <input type="hidden" name="novelId" value={novelId} />
     <input type="hidden" name="slug" value={slug} />
-    <Button type="submit" variant={following ? "outline" : "secondary"} name="intent"
-      value={following ? "unfollow" : "follow"} aria-label={`${following ? "Unfollow" : "Follow"} ${label ?? "novel"}`}>
-      {following ? "Following · Unfollow" : "Follow novel"}
+    <Button type="submit" variant={following ? "editorialOutline" : "editorial"} name="intent"
+      value={following ? "unfollow" : "follow"} aria-label={`${following ? "Unfollow" : "Follow"} ${label ?? "novel"}`} aria-pressed={following}>
+      {following ? "Following" : "Follow novel"}
     </Button>
   </form>;
 }

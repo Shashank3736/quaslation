@@ -118,7 +118,7 @@ export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter
           <div className="overflow-y-auto">
             <h3 className="font-semibold mb-2">Preview</h3>
             <article 
-              className="prose dark:prose-invert max-w-none p-4 rounded-md border text-sm"
+              className="prose max-w-none rounded-[4px] border border-[#E4DDD3] p-4 text-sm dark:border-[#302E3A] dark:prose-invert"
               dangerouslySetInnerHTML={{ __html: preview }}
             />
           </div>

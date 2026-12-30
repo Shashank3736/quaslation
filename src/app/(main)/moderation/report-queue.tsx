@@ -22,22 +22,22 @@ export function ReportQueue({ reports }: { reports: OpenCommunityReport[] }) {
       if (result.success) router.refresh();
     });
   }
-  if (!reports.length) return <p className="text-sm text-muted-foreground">No open reports.</p>;
-  return <div className="space-y-3">
-    <label className="block text-sm font-semibold">Moderation reason
-      <input className="mt-1 w-full rounded border bg-background p-2 font-normal" value={reason} maxLength={1000}
+  if (!reports.length) return <p className="rounded-[5px] border border-dashed border-[#D8D0C6] p-5 text-sm text-[#655F6D] dark:border-[#34323F] dark:text-[#AAA5B7]">No open reports.</p>;
+  return <div className="flex flex-col gap-4">
+    <label className="block max-w-xl text-xs font-semibold text-[#1D1A24] dark:text-[#F3EFE7]">Moderation reason
+      <input className="mt-1.5 h-10 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] px-3 text-sm font-normal text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF] dark:focus:ring-[#93A5FF]/25" value={reason} maxLength={1000}
         onChange={event => setReason(event.target.value)} />
     </label>
-    {status && <p role="status">{status}</p>}
-    {reports.map(report => <Card key={report.id} className="space-y-3 p-4">
+    {status && <p role="status" className="text-sm text-[#655F6D] dark:text-[#AAA5B7]">{status}</p>}
+    {reports.map(report => <Card key={report.id} className="flex flex-col gap-3 p-5">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">{report.target === "COMMENT" ? "Chapter discussion" : "Novel review"} · {report.reason.toLowerCase()} · {report.novelTitle ?? "Content removed"}</p>
-        {report.url && <Link className="text-sm underline" href={report.url}>Open context</Link>}
+        <p className="text-sm font-semibold">{report.target === "COMMENT" ? "Chapter discussion" : "Novel review"} · {report.reason.toLowerCase()} · {report.novelTitle ?? "Content removed"}</p>
+        {report.url && <Link className="rounded-[2px] text-sm font-semibold text-[#3F52CE] underline-offset-4 hover:underline dark:text-[#9FB0FF]" href={report.url}>Open context</Link>}
       </header>
-      {report.details && <p className="text-sm">Reporter note: {report.details}</p>}
-      {report.content && <blockquote className="whitespace-pre-wrap border-l-2 pl-3 text-sm">{report.content}</blockquote>}
+      {report.details && <p className="text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">Reporter note: {report.details}</p>}
+      {report.content && <blockquote className="whitespace-pre-wrap border-l-2 border-[#DDD5CA] pl-3 text-sm leading-6 dark:border-[#3A3845]">{report.content}</blockquote>}
       {report.rating !== null && <p className="text-sm">Rating: {report.rating} / 5</p>}
-      {report.hidden && <p className="text-xs font-semibold text-amber-700">Already hidden</p>}
+      {report.hidden && <p className="text-xs font-semibold text-[#8A5A17] dark:text-[#F3C77B]">Already hidden</p>}
       <div className="flex flex-wrap gap-2">
         {!report.hidden && <Button size="sm" disabled={pending} onClick={() => run(report, "HIDE")}>{report.target === "COMMENT" ? "Hide comment" : "Hide review"}</Button>}
         {report.hidden && <Button size="sm" variant="outline" disabled={pending} onClick={() => run(report, "RESTORE")}>Restore</Button>}

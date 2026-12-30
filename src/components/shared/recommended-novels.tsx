@@ -43,11 +43,19 @@ export function RecommendedNovels({
   title = "Picked for your next read",
   variant = "default",
   limit = 6,
+  columns = 4,
+  embedded = false,
+  compact = false,
+  headingId = "homepage-recommendations",
 }: {
   currentNovelId?: number;
   title?: string;
   variant?: "default" | "editorial";
   limit?: number;
+  columns?: 2 | 4;
+  embedded?: boolean;
+  compact?: boolean;
+  headingId?: string;
 }) {
   const [items, setItems] = useState<Recommendation[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -97,32 +105,64 @@ export function RecommendedNovels({
   if (loaded && items.length === 0) return null;
 
   if (variant === "editorial") {
-    const skeletonCount = Math.max(1, Math.min(limit, 4));
-    return <section className="border-b border-[#E7E0D6] dark:border-[#272531]" aria-labelledby="homepage-recommendations" aria-busy={!loaded}>
-      <div className="mx-auto w-full max-w-[1024px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-xl">
-            <h2 id="homepage-recommendations" className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-4xl">{title}</h2>
-            <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7] sm:text-[15px]">Editorial picks and reader favorites from across the catalog.</p>
-          </div>
-          <Link href="/novels" className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[3px] text-sm font-semibold text-[#3F52CE] underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:text-[#9FB0FF] dark:focus-visible:outline-[#93A5FF] sm:self-auto">
-            Explore all novels <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
+    const skeletonCount = Math.max(1, Math.min(limit, compact ? 2 : columns));
+    const gridClass = compact
+      ? "grid grid-cols-1 gap-3 sm:grid-cols-2"
+      : columns === 2
+        ? "grid grid-cols-2 gap-3 sm:gap-5"
+        : "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4";
+    const heading = <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="max-w-xl">
+        <h2 id={headingId} className={compact ? "font-[family-name:var(--font-newsreader)] text-2xl font-medium leading-tight tracking-[-0.025em]" : "font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-4xl"}>{title}</h2>
+        <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7] sm:text-[15px]">Editorial picks and reader favorites from across the catalog.</p>
+      </div>
+      {!(compact && embedded) && <Link href="/novels" className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-[3px] text-sm font-semibold text-[#3F52CE] underline-offset-4 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:text-[#9FB0FF] dark:focus-visible:outline-[#93A5FF] sm:self-auto">
+        Explore all novels <ArrowRight className="size-4" aria-hidden="true" />
+      </Link>}
+    </div>;
+    const content = <>
+      {heading}
 
-        {!loaded ? <>
-          <span className="sr-only">Loading recommendations…</span>
-          <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4" aria-hidden="true">
-            {Array.from({ length: skeletonCount }).map((_, index) => <div key={index} className="flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 dark:border-[#302E3A] dark:bg-[#1B1A22] sm:gap-3 sm:p-3">
+      {!loaded ? <>
+        <span className="sr-only">Loading recommendations…</span>
+        <div className={`${gridClass} ${compact ? "mt-5" : "mt-7"}`} aria-hidden="true">
+          {Array.from({ length: skeletonCount }).map((_, index) => compact
+            ? <div key={index} className="flex h-full gap-4 rounded-[5px] border border-[#E4DDD3] bg-white p-3 dark:border-[#302E3A] dark:bg-[#1B1A22]">
+              <div className="aspect-[2/3] w-20 shrink-0 animate-pulse rounded-[3px] bg-[#EFEAE3] dark:bg-[#25242F]" />
+              <div className="flex flex-1 flex-col gap-2">
+                <div className="h-3 w-1/3 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
+                <div className="h-5 w-4/5 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
+                <div className="mt-auto h-px w-full bg-[#EEE8DF] dark:bg-[#2C2A35]" />
+              </div>
+            </div>
+            : <div key={index} className="flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 dark:border-[#302E3A] dark:bg-[#1B1A22] sm:gap-3 sm:p-3">
               <div className="aspect-[2/3] w-full animate-pulse rounded-[3px] bg-[#EFEAE3] dark:bg-[#25242F]" />
               <div className="h-3 w-1/3 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
               <div className="h-5 w-4/5 animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F]" />
               <div className="hidden h-4 w-full animate-pulse rounded-sm bg-[#EFEAE3] dark:bg-[#25242F] sm:block" />
               <div className="mt-auto h-px w-full bg-[#EEE8DF] dark:bg-[#2C2A35]" />
             </div>)}
-          </div>
-        </> : <div className="mt-7 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-          {items.map(item => <Link key={item.id} href={`/novels/${item.slug}`} title={item.title} className="group flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 transition-colors hover:border-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:border-[#302E3A] dark:bg-[#1B1A22] dark:hover:border-[#93A5FF] dark:focus-visible:outline-[#93A5FF] sm:gap-3 sm:p-3">
+        </div>
+      </> : <div className={`${gridClass} ${compact ? "mt-5" : "mt-7"}`}>
+        {items.map(item => compact
+          ? <Link key={item.id} href={`/novels/${item.slug}`} title={item.title} className="group flex h-full gap-4 rounded-[5px] border border-[#E4DDD3] bg-white p-3 transition-colors hover:border-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:border-[#302E3A] dark:bg-[#1B1A22] dark:hover:border-[#93A5FF] dark:focus-visible:outline-[#93A5FF]">
+            <div className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-[3px] border border-[#E4DDD3] bg-[#F1EDE7] dark:border-[#34323F] dark:bg-[#24232E]">
+              <NovelCover src={item.thumbnail} fallback="brand" alt={`Cover art for ${item.title}`} sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-[#746D7D] dark:text-[#A8A3B5]">{item.genres[0] ?? item.tags[0] ?? "Translated fiction"}</span>
+                {item.ratingAverage !== null && <span className="shrink-0 text-[11px] font-medium tabular-nums text-[#655F6D] dark:text-[#AAA5B7]" aria-label={`Rated ${item.ratingAverage.toFixed(1)} out of 5 from ${item.ratingCount} public ${item.ratingCount === 1 ? "rating" : "ratings"}`}>★ {item.ratingAverage.toFixed(1)}</span>}
+              </div>
+              <h3 className="line-clamp-2 font-[family-name:var(--font-newsreader)] text-lg font-semibold leading-snug tracking-[-0.01em] transition-colors group-hover:text-[#3F52CE] dark:group-hover:text-[#A9B9FF]">{item.title}</h3>
+              {item.description && <p className="hidden text-xs leading-5 text-[#655F6D] dark:text-[#AAA5B7] line-clamp-2 sm:block">{plainText(item.description)}</p>}
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-[#EEE8DF] pt-2 text-[10px] font-medium leading-4 text-[#746D7D] dark:border-[#2C2A35] dark:text-[#A8A3B5]">
+                <span className="whitespace-nowrap tabular-nums">{item.publicChapterCount} public {item.publicChapterCount === 1 ? "chapter" : "chapters"}</span>
+                <span className="shrink-0">{statusLabel(item.translationStatus)}</span>
+              </div>
+            </div>
+          </Link>
+          : <Link key={item.id} href={`/novels/${item.slug}`} title={item.title} className="group flex h-full flex-col gap-2.5 rounded-[5px] border border-[#E4DDD3] bg-white p-2.5 transition-colors hover:border-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:border-[#302E3A] dark:bg-[#1B1A22] dark:hover:border-[#93A5FF] dark:focus-visible:outline-[#93A5FF] sm:gap-3 sm:p-3">
             <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[3px] border border-[#E4DDD3] bg-[#F1EDE7] dark:border-[#34323F] dark:bg-[#24232E]">
               <NovelCover src={item.thumbnail} fallback="brand" alt={`Cover art for ${item.title}`} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
               {item.nextUnlockAt && <span className="absolute bottom-2 left-2 inline-flex rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold leading-none text-[#2947B5] shadow-sm backdrop-blur dark:bg-[#14131A]/95 dark:text-[#B9C9FF]" title={`Next public unlock ${new Date(item.nextUnlockAt).toLocaleDateString()}`}>Early access</span>}
@@ -138,13 +178,15 @@ export function RecommendedNovels({
               <span className="shrink-0">{statusLabel(item.translationStatus)}</span>
             </div>
           </Link>)}
-        </div>}
-      </div>
+      </div>}
+    </>;
+    return <section className={embedded ? "flex flex-col" : "border-b border-[#E7E0D6] dark:border-[#272531]"} aria-labelledby={headingId} aria-busy={!loaded}>
+      {embedded ? content : <div className="mx-auto w-full max-w-[1024px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">{content}</div>}
     </section>;
   }
 
   return <section className="mt-12" aria-label="Novel recommendations" aria-busy={!loaded}>
-    <h2 className="mb-6 text-2xl font-bold text-gradient-indigo-violet">{title}</h2>
+    <h2 className="mb-6 font-[family-name:var(--font-newsreader)] text-2xl font-semibold tracking-[-0.015em]">{title}</h2>
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {items.map(item => <Link key={item.id} href={`/novels/${item.slug}`} className="block h-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
         <Card className="h-full overflow-hidden transition-transform hover:-translate-y-1 hover:shadow-lg">

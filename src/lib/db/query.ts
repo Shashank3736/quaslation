@@ -191,6 +191,7 @@ export async function getChapterBySlug(slug: string, novelSlug: string, member =
   const previousChapterSubquery = db
     .select({
       title: chapter.title,
+      number: chapter.number,
       nextSerial: sql<typeof chapter.serial>`${chapter.serial} + 1`.as('next_serial'),
       novelId: chapter.novelId,
       slug: chapter.slug,
@@ -202,6 +203,7 @@ export async function getChapterBySlug(slug: string, novelSlug: string, member =
   const nextChapterSubquery = db
     .select({
       title: chapter.title,
+      number: chapter.number,
       prevSerial: sql<typeof chapter.serial>`${chapter.serial} - 1`.as('prev_serial'),
       novelId: chapter.novelId,
       slug: chapter.slug,
@@ -222,15 +224,18 @@ export async function getChapterBySlug(slug: string, novelSlug: string, member =
     serial: chapter.serial,
     novelId: chapter.novelId,
     novelTitle: novel.title,
+    novelThumbnail: novel.thumbnail,
     volumeNumber: volume.number,
     slug: chapter.slug,
     previous: {
       slug: previousChapterSubquery.slug,
-      title: previousChapterSubquery.title
+      title: previousChapterSubquery.title,
+      number: previousChapterSubquery.number,
     },
     next: {
       slug: nextChapterSubquery.slug,
-      title: nextChapterSubquery.title
+      title: nextChapterSubquery.title,
+      number: nextChapterSubquery.number,
     }
   })
     .from(chapter)

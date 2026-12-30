@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CommentForm } from "./comment-form";
 import { CommentList } from "./comment-list";
 import { SignInPrompt } from "./sign-in-prompt";
@@ -38,18 +37,24 @@ export function CommentSection({ novelId, novelSlug, chapterSlug, currentUser }:
     return () => { current = false; };
   }, [novelId, chapterSlug]);
 
-  return <section className="mt-8 sm:mt-12">
-    <Card><CardHeader className="pb-4"><CardTitle className="text-xl sm:text-2xl">Chapter discussion</CardTitle></CardHeader>
-      <CardContent className="space-y-6">
-        {loading ? <p role="status" className="py-4 text-center text-muted-foreground">Loading discussion…</p> : <>
-          {currentUser ? <CommentForm novelId={novelId} novelSlug={novelSlug} chapterSlug={chapterSlug} onSuccess={comment => setComments(current => [comment, ...current])} /> : <SignInPrompt />}
-          <div className="border-t pt-5">
-            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">{comments.length} {comments.length === 1 ? "comment" : "comments"}</h3>
-            <CommentList comments={comments} canModerate={canModerate} canInteract={!!currentUser} novelSlug={novelSlug} chapterSlug={chapterSlug}
-              onCreated={comment => setComments(current => [...current, comment])} onRefresh={reload} />
-          </div>
+  return <section aria-labelledby="comments-heading" className="bg-[#FBF8F3] dark:bg-[#111015]">
+    <div className="mx-auto w-full max-w-[760px] px-4 py-12 sm:px-6 sm:py-16">
+      <header className="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="comments-heading" className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-[2.15rem]">
+          Chapter discussion
+        </h2>
+        {!loading && <span className="text-xs font-medium tabular-nums text-[#746D7D] dark:text-[#A8A3B5]">{comments.length} {comments.length === 1 ? "comment" : "comments"}</span>}
+      </header>
+
+      <div className="mt-6 flex flex-col gap-6">
+        {loading ? <p role="status" className="rounded-[5px] border border-dashed border-[#D8D0C6] p-6 text-center text-sm text-[#655F6D] dark:border-[#34323F] dark:text-[#AAA5B7]">Loading discussion…</p> : <>
+          {currentUser ? <div className="rounded-[5px] border border-[#E4DDD3] bg-white p-4 dark:border-[#302E3A] dark:bg-[#1B1A22] sm:p-5">
+            <CommentForm novelId={novelId} novelSlug={novelSlug} chapterSlug={chapterSlug} onSuccess={comment => setComments(current => [comment, ...current])} />
+          </div> : <SignInPrompt />}
+          <CommentList comments={comments} canModerate={canModerate} canInteract={!!currentUser} novelSlug={novelSlug} chapterSlug={chapterSlug}
+            onCreated={comment => setComments(current => [...current, comment])} onRefresh={reload} />
         </>}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   </section>;
 }

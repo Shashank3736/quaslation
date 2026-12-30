@@ -10,7 +10,7 @@ const AdminChapters = async ({ searchParams }:{ searchParams: Promise<{ novelId?
   const novelId = searchParamsResolved.novelId ? parseInt(searchParamsResolved.novelId) : undefined;
   const chapters = await getChapters({ novelId, skip: (page-1)*25, limit: 25 })
   return (
-    <div className='m-4'>
+    <div className="flex flex-col gap-6">
       <ChaptersTable data={chapters} />
     </div>
   )

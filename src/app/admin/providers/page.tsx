@@ -13,21 +13,25 @@ export default async function ProvidersPage() {
     translationUsageToday(),
   ]);
   const today = new Map(usage.map(row => [row.id, row]));
-  return <div className="space-y-6">
-    <h1 className="text-3xl font-bold">Translation providers</h1>
-    <p>Provider keys stay in server environment variables. Add the setting name here, then configure its value in the deployment.</p>
+  return <div className="flex flex-col gap-6">
+    <div className="border-b border-[#E7E0D6] pb-5 dark:border-[#272531]">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#3F52CE] dark:text-[#9FB0FF]">Admin</p>
+      <h1 className="mt-2 font-[family-name:var(--font-newsreader)] text-[2.25rem] font-medium leading-tight tracking-[-0.03em]">Translation providers</h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">Provider keys stay in server environment variables. Add the setting name here, then configure its value in the deployment.</p>
+    </div>
+    {!providers.length && <p className="rounded-[5px] border border-dashed border-[#D8D0C6] p-5 text-sm text-[#655F6D] dark:border-[#34323F] dark:text-[#AAA5B7]">No translation providers configured yet.</p>}
     {providers.map(provider => {
       const envName = provider.credentialEnv;
       const configured = !envName || ((envName === "GEMINI_API_KEY" || /^TRANSLATION_PROVIDER_[A-Z0-9_]{1,80}$/.test(envName)) &&
         Boolean(process.env[envName]));
       const used = today.get(provider.id);
-      return <Card key={provider.id} className="space-y-4 p-5" accent="purple">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-xl font-semibold">{provider.name}</h2>
-            <p>{provider.kind} · {provider.enabled ? "Enabled" : "Paused"} · {configured ? "Credential configured" : "Credential missing"}</p>
-            <p>Today · {used?.requests ?? 0} requests · {(used?.characters ?? 0).toLocaleString()} input characters
-              {used?.failed ? " · " + used.failed + " failed" : ""}
-              {used?.reserved ? " · " + used.reserved + " pending" : ""}</p></div>
+      return <Card key={provider.id} className="flex flex-col gap-4 p-5">
+        <div>
+          <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">{provider.name}</h2>
+          <p className="mt-1 text-sm text-[#655F6D] dark:text-[#AAA5B7]">{provider.kind} · {provider.enabled ? "Enabled" : "Paused"} · {configured ? "Credential configured" : "Credential missing"}</p>
+          <p className="mt-1 text-xs leading-5 text-[#746D7D] dark:text-[#A8A3B5]">Today · {used?.requests ?? 0} requests · {(used?.characters ?? 0).toLocaleString()} input characters
+            {used?.failed ? " · " + used.failed + " failed" : ""}
+            {used?.reserved ? " · " + used.reserved + " pending" : ""}</p>
         </div>
         <ProviderForm initial={{ id: provider.id, name: provider.name, kind: provider.kind,
           endpoint: provider.endpoint, model: provider.model, credentialEnv: provider.credentialEnv,
@@ -35,11 +39,13 @@ export default async function ProvidersPage() {
           dailyCharacters: provider.dailyCharacters, enabled: provider.enabled }} />
       </Card>;
     })}
-    <Card className="space-y-4 p-5" accent="cyan">
-      <h2 className="text-xl font-bold">Add provider</h2>
-      <ProviderForm add initial={{ id: 0, name: "", kind: "GEMINI", endpoint: null,
-        model: "gemini-3.8-flash", credentialEnv: "GEMINI_API_KEY",
-        dailyRequestsPerTranslator: 40, dailyCharacters: 1000000, enabled: false }} />
+    <Card className="p-5">
+      <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Add provider</h2>
+      <div className="mt-4">
+        <ProviderForm add initial={{ id: 0, name: "", kind: "GEMINI", endpoint: null,
+          model: "gemini-3.8-flash", credentialEnv: "GEMINI_API_KEY",
+          dailyRequestsPerTranslator: 40, dailyCharacters: 1000000, enabled: false }} />
+      </div>
     </Card>
   </div>;
 }

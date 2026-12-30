@@ -74,7 +74,7 @@ export default function Navbar({ user }: { user: NavbarUser | null }) {
   return (
     <nav
       aria-label="Main navigation"
-      className="sticky top-0 z-50 border-b border-[#E4DDD3] bg-[#FBF8F3]/95 text-[#1D1A24] backdrop-blur supports-[backdrop-filter]:bg-[#FBF8F3]/85 dark:border-[#2C2A36] dark:bg-[#111015]/95 dark:text-[#F3EFE7] dark:supports-[backdrop-filter]:bg-[#111015]/85"
+      className="sticky top-0 z-50 border-b border-[#E4DDD3] bg-[#FBF8F3]/95 text-[#1D1A24] backdrop-blur supports-[backdrop-filter]:bg-[#FBF8F3]/85 [.reader-focus_&]:hidden dark:border-[#2C2A36] dark:bg-[#111015]/95 dark:text-[#F3EFE7] dark:supports-[backdrop-filter]:bg-[#111015]/85"
     >
       <div className="mx-auto flex h-[68px] max-w-[1024px] items-center justify-between gap-3 px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2">

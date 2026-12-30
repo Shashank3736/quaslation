@@ -76,7 +76,7 @@ export function CommentRow({ comment, canDelete }: CommentRowProps) {
               alt={userDisplayName}
               width={32}
               height={32}
-              className={comment.user.imageUrl === SITE_LOGO ? undefined : "rounded-full border-2 border-black dark:border-white"}
+              className={comment.user.imageUrl === SITE_LOGO ? undefined : "rounded-full border border-[#E4DDD3] dark:border-[#302E3A]"}
             />
             <span className="text-sm font-medium">{userDisplayName}</span>
           </div>

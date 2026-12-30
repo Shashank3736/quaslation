@@ -12,9 +12,9 @@ const CreateVolume = async({ params }:{ params: Promise<{ novelId: string }>}) =
   if(isNaN(novelId)) notFound();
   const novel = await getNovelFromId(novelId);
   return (
-    <div>
+    <div className="py-4">
       <H2>Create Volume</H2>
-      <CreateVolumeForm novel={novel} />
+      <div className="mt-6"><CreateVolumeForm novel={novel} /></div>
     </div>
   )
 }

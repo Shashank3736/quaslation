@@ -12,9 +12,9 @@ const CreateChapter = async({ params }:{ params: Promise<{ novelId: string }>}) 
   if(isNaN(novelId)) notFound()
   const previousChapter = await getLatestChapter(novelId);
   return (
-    <div className='m-4'>
+    <div className="py-4">
       <H2>Create Chapter ({previousChapter?.novel})</H2>
-      <CreateChapterForm previousChapter={previousChapter} novelId={novelId} />
+      <div className="mt-6"><CreateChapterForm previousChapter={previousChapter} novelId={novelId} /></div>
     </div>
   )
 }

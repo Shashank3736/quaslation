@@ -6,7 +6,7 @@ import { passages } from "../passages";
 
 function positions(client: Pick<typeof db, "select">, owner: string, novelId?: number) {
   return client.select({
-    novelId: novel.id, title: novel.title, slug: novel.slug, chapterSlug: chapter.slug,
+    novelId: novel.id, title: novel.title, slug: novel.slug, thumbnail: novel.thumbnail, chapterSlug: chapter.slug,
     chapterId: chapter.id, number: chapter.number, serial: chapter.serial,
     revisionId: readingProgress.revisionId, paragraph: readingProgress.paragraph,
     anchor: readingProgress.anchor, percent: readingProgress.percent,

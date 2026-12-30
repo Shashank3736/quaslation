@@ -79,7 +79,7 @@ function Editor({ data, row, history, pending }: { data: Workspace; row: Entry; 
     } finally { setAiPending(false); }
   }
   return <div className="space-y-4">
-    <h2 className="text-xl font-bold">{newDraft ? `Start revision ${row.number + 1}` : `Edit revision ${row.number}`}</h2>
+    <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">{newDraft ? `Start revision ${row.number + 1}` : `Edit revision ${row.number}`}</h2>
     {newDraft && <p className="text-sm">Saving creates a new draft. The selected and live versions stay in place.</p>}
     <label className="block font-semibold">Chapter title
       <Input name="title" className="mt-1" required maxLength={500} readOnly={pending}
@@ -107,11 +107,11 @@ function Editor({ data, row, history, pending }: { data: Workspace; row: Entry; 
       <h3 className="font-bold">Translation assistant</h3>
       {data.providers.length ? <>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label>Provider<select value={providerId} onChange={e => setProviderId(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
+          <label>Provider<select value={providerId} onChange={e => setProviderId(e.target.value)} className="mt-1 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] p-2 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]">
             {data.providers.map(provider => <option key={provider.id} value={provider.id}>{provider.name} · {provider.kind}</option>)}
           </select></label>
-          <label>Source language<input value={sourceLanguage} onChange={e => setSourceLanguage(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2" /></label>
-          <label>Target language<input value={targetLanguage} onChange={e => setTargetLanguage(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2" /></label>
+          <label>Source language<input value={sourceLanguage} onChange={e => setSourceLanguage(e.target.value)} className="mt-1 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] p-2 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]" /></label>
+          <label>Target language<input value={targetLanguage} onChange={e => setTargetLanguage(e.target.value)} className="mt-1 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] p-2 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]" /></label>
         </div>
         <Button type="button" disabled={aiPending || pending || !sourceText.trim()} onClick={requestTranslation}>
           {aiPending ? "Translating…" : "Translate source"}
@@ -124,7 +124,7 @@ function Editor({ data, row, history, pending }: { data: Workspace; row: Entry; 
       </div>}
     </Card>
     {history.some(entry => entry.id !== row.id) && <div className="space-y-2">
-      <label className="font-semibold">Compare with an earlier revision<select value={compareId} onChange={e => setCompareId(e.target.value)} className="mt-1 w-full rounded-md border bg-background p-2">
+      <label className="font-semibold">Compare with an earlier revision<select value={compareId} onChange={e => setCompareId(e.target.value)} className="mt-1 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] p-2 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]">
         <option value="">Choose a saved revision</option>
         {history.filter(entry => entry.id !== row.id).map(entry => <option key={entry.id} value={entry.id}>r{entry.number} · {labels[entry.state]}</option>)}
       </select></label>
@@ -142,7 +142,7 @@ function Editor({ data, row, history, pending }: { data: Workspace; row: Entry; 
 
 function Snapshot({ row }: { row: Entry }) {
   return <div className="mt-4 space-y-3 break-words">
-    <h3 className="text-xl font-bold">{row.title}</h3>
+    <h3 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">{row.title}</h3>
     {row.author && <p className="text-sm">Translation by {row.author}</p>}
     {row.sourceRef && <p className="text-sm text-muted-foreground">Private source · {row.sourceRef}</p>}
     <div className={row.sourceText ? "grid gap-4 lg:grid-cols-2" : ""}>
@@ -166,7 +166,7 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
     <Link href={back} className="font-semibold underline">← {back === "/contribute" ? "Assignments" : "Chapters"}</Link>
     <header className="space-y-2">
       <p className="text-sm text-muted-foreground">{data.novel} · Chapter {data.serial}</p>
-      <h1 className="break-words text-3xl font-bold">{current.title}</h1>
+      <h1 className="break-words font-[family-name:var(--font-newsreader)] text-3xl font-medium leading-tight tracking-[-0.03em]">{current.title}</h1>
       <div className="flex flex-wrap gap-2">
         <Badge variant="secondary">Revision {current.number} · {labels[current.state]}</Badge>
         <Badge variant="outline">{live ? `Live · r${live.number}` : "Unpublished"}</Badge>
@@ -182,7 +182,7 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
       {result.error || result.message}
     </div>}
     {data.admin && (choices.length > 0 || selected) && <Card accent="cyan" className="space-y-4 p-5">
-      <h2 className="text-xl font-bold">Release selection</h2>
+      <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Release selection</h2>
       {choices.map(row => <form key={row.id} action={action} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
         <Fields row={row} data={data} />
         {selected && <input type="hidden" name="previous" value={selected.id} />}
@@ -218,7 +218,7 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
     </Card>}
 
     {current.state === "IN_REVIEW" ? <Card accent="purple" className="p-5">
-      <h2 className="text-xl font-bold">{data.canReview ? "Review submission" : "Waiting for review"}</h2>
+      <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">{data.canReview ? "Review submission" : "Waiting for review"}</h2>
       <Snapshot row={current} />
       {data.canReview && <form action={action} className="mt-6 space-y-3 border-t pt-4">
         <Fields row={current} data={data} />
@@ -240,7 +240,7 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
           </form>
         </Card>
         {conflict && <Card accent="yellow" className="min-w-0 space-y-3 break-words p-5">
-          <h2 className="text-xl font-bold">Saved copy · r{conflict.number}, version {conflict.version}</h2>
+          <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Saved copy · r{conflict.number}, version {conflict.version}</h2>
           <p>{conflict.title}</p>
           <p>{conflict.sourceRef}</p>
           {conflict.sourceText && <details><summary className="cursor-pointer font-semibold">Saved source text</summary><pre className="whitespace-pre-wrap font-sans">{conflict.sourceText}</pre></details>}
@@ -252,7 +252,7 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
     </>}
 
     {(data.canWrite || data.canReview) && <Card className="space-y-4 p-5" accent="yellow">
-      <h2 className="text-xl font-bold">Novel glossary</h2>
+      <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Novel glossary</h2>
       <p className="text-sm">Preferred terms are included in provider requests for this novel.</p>
       {data.glossary.map(term => <div key={term.id} className="flex flex-wrap items-start justify-between gap-3 border-t pt-3">
         <p><strong>{term.sourceTerm}</strong> → {term.preferredTranslation}{term.note && <span className="block text-sm text-muted-foreground">{term.note}</span>}</p>
@@ -269,8 +269,8 @@ export function RevisionPanel({ data, back }: { data: Workspace; back: string })
       </form>
     </Card>}
 
-    <h2 className="text-xl font-bold">Revision history</h2>
-    {data.history.map(row => <details key={row.id} className="rounded-lg border bg-card p-4">
+    <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Revision history</h2>
+    {data.history.map(row => <details key={row.id} className="rounded-[4px] border border-[#E4DDD3] bg-white p-4 dark:border-[#302E3A] dark:bg-[#1B1A22]">
       <summary className="cursor-pointer font-semibold">r{row.number} · {labels[row.state]} · v{row.version}
         {row.own && " · Yours"}{row.selected && " · Selected"}{row.live && " · Live"}
       </summary>

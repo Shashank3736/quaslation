@@ -1,19 +1,36 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BookOpen, Maximize, Minimize, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Maximize, Minimize, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { defaults, isEarlier, resolvePassage, type Book, type Entry, type Position, type Preferences } from "@/lib/reading";
 import { guestEntries, loadReader, postReader, saveGuestSettings, writeGuest } from "./storage";
 import { Settings } from "./settings";
-import "./reader.css";
 
 type Props = {
   owner: string | null;
   book: Book & { chapterId: number; revisionId: number };
   chapterTitle: string;
+  volumeNumber?: number | null;
+  publishedAt?: Date | string | null;
   children: ReactNode;
 };
+
+const themes: Record<Preferences["theme"], string> = {
+  System: "bg-[#FBF8F3] text-[#1D1A24] dark:bg-[#111015] dark:text-[#F3EFE7]",
+  Light: "bg-[#FFFAF0] text-[#20242E] [color-scheme:light]",
+  Sepia: "bg-[#F6ECD8] text-[#463728] [color-scheme:light]",
+  Dark: "bg-[#181B23] text-[#E4E1D9] [color-scheme:dark]",
+};
+
+function formatReaderDate(value: Date | string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(value));
+}
 
 const fonts = {
   Literary: 'Georgia, "Times New Roman", serif',
@@ -22,7 +39,7 @@ const fonts = {
   Mono: 'ui-monospace, monospace',
 };
 
-export function Reader({ owner, book, chapterTitle, children }: Props) {
+export function Reader({ owner, book, chapterTitle, volumeNumber, publishedAt, children }: Props) {
   const root = useRef<HTMLElement>(null);
   const article = useRef<HTMLElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
@@ -257,6 +274,11 @@ export function Reader({ owner, book, chapterTitle, children }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    document.body.classList.toggle("reader-focus", fullscreen);
+    return () => { document.body.classList.remove("reader-focus"); };
+  }, [fullscreen]);
+
   async function toggleScreen() {
     if (document.fullscreenElement) await document.exitFullscreen();
     else if (fullscreen) setFullscreen(false);
@@ -270,34 +292,94 @@ export function Reader({ owner, book, chapterTitle, children }: Props) {
     "--reader-line": settings.line / 100, "--reader-gap": settings.gap / 10 + "em",
     "--reader-width": settings.width + "ch",
   } as CSSProperties;
-  return <section ref={root} className="reader" data-theme={settings.theme} data-focus={fullscreen} style={style}>
-    <div ref={toolbar} className="reader-tools">
-      <Link href={`/novels/${book.slug}`} className="flex min-w-0 items-center gap-2 hover:underline"><BookOpen size={18} className="shrink-0" /><span className="truncate">{book.title}</span></Link>
-      <span className="ml-auto tabular-nums">{percent}%</span>
-      <details ref={panel} className="relative">
-        <summary aria-label="Reading settings" className="cursor-pointer list-none rounded-full p-3 hover:bg-current/10"><SlidersHorizontal size={18} /></summary>
-        <div className="reader-panel">
-          <h2 className="mb-4 font-semibold">Reading settings</h2>
-          <Settings value={settings} change={changeSettings} />
-          <p className="mt-4 text-xs opacity-80">Use ← and → to change chapters. Esc closes settings.</p>
-          {!error && <p className="mt-2 text-xs">{owner ? "Syncs with your account" : "Saved on this device"}</p>}
+  const publishedDate = publishedAt ? new Date(publishedAt) : null;
+  const publishedLabel = publishedDate ? `Published ${formatReaderDate(publishedDate)}` : "";
+  const volumeLabel = typeof volumeNumber === "number" && volumeNumber >= 0 ? `Volume ${volumeNumber}` : "";
+  const compactVolumeLabel = typeof volumeNumber === "number" && volumeNumber >= 0 ? `Vol. ${volumeNumber} · ` : "";
+  const serifActive = settings.font === "Literary" || settings.font === "Classic";
+  const controlButton = "rounded-[3px] px-2 py-1 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
+  const iconButton = "flex size-9 items-center justify-center rounded-[4px] border border-current/20 text-current transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current";
+
+  return <section ref={root} className={`reader relative isolate ${themes[settings.theme]} ${fullscreen ? "min-h-dvh before:fixed before:inset-0 before:-z-10 before:bg-inherit before:content-['']" : ""}`} data-theme={settings.theme} data-focus={fullscreen} style={style}>
+    <div ref={toolbar} className={`sticky z-30 border-b border-current/15 bg-inherit text-sm [font-family:var(--font-manrope)] ${fullscreen ? "top-0" : "top-[68px]"}`}>
+      <div className="mx-auto flex max-w-[1024px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
+        <Link href={`/novels/${book.slug}`} className="flex min-w-0 items-center gap-2 rounded-[3px] font-semibold text-current opacity-80 transition-opacity hover:underline hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
+          <span className="max-w-[38vw] truncate sm:max-w-[280px]">{book.title}</span>
+        </Link>
+        <span className="hidden text-current/55 sm:inline" aria-hidden="true">·</span>
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-current/65 tabular-nums">
+          {compactVolumeLabel}Chapter {book.number}
+        </span>
+
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2" role="toolbar" aria-label="Reading preferences">
+          <div className="inline-flex items-center rounded-[4px] border border-current/20 p-0.5">
+            <button type="button" aria-pressed={serifActive} onClick={() => changeSettings({ ...settings, font: "Literary" })} className={`${controlButton} ${serifActive ? "bg-current/10 text-current" : "text-current opacity-60 hover:opacity-100"}`}>
+              Serif
+            </button>
+            <button type="button" aria-pressed={settings.font === "Sans"} onClick={() => changeSettings({ ...settings, font: "Sans" })} className={`${controlButton} ${settings.font === "Sans" ? "bg-current/10 text-current" : "text-current opacity-60 hover:opacity-100"}`}>
+              Sans
+            </button>
+          </div>
+
+          <div className="inline-flex items-center rounded-[4px] border border-current/20">
+            <button type="button" aria-label="Decrease font size" disabled={settings.size <= 14} onClick={() => changeSettings({ ...settings, size: Math.max(14, settings.size - 1) })} className="min-h-8 px-2.5 text-xs font-semibold text-current transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-35">
+              A−
+            </button>
+            <span className="h-4 w-px bg-current/20" aria-hidden="true" />
+            <button type="button" aria-label="Increase font size" disabled={settings.size >= 36} onClick={() => changeSettings({ ...settings, size: Math.min(36, settings.size + 1) })} className="min-h-8 px-2.5 text-xs font-semibold text-current transition-colors hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-35">
+              A+
+            </button>
+          </div>
+
+          <span className="px-1 text-xs font-medium tabular-nums text-current/70">{percent}%</span>
+
+          <details ref={panel} className="relative">
+            <summary aria-label="Reading settings" className={`${iconButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+              <SlidersHorizontal size={16} aria-hidden="true" />
+            </summary>
+            <div className={`absolute right-0 top-[calc(100%+0.5rem)] z-40 max-h-[75dvh] w-[min(21rem,calc(100vw-2rem))] overflow-auto rounded-[8px] border border-current/20 p-5 shadow-xl ${themes[settings.theme]}`}>
+              <h2 className="mb-4 font-[family-name:var(--font-newsreader)] text-xl font-semibold">Reading settings</h2>
+              <Settings value={settings} change={changeSettings} />
+              <p className="mt-4 text-xs leading-5 text-current/65">Use ← and → to change chapters. Esc closes settings.</p>
+              {!error && <p className="mt-1 text-xs text-current/65">{owner ? "Syncs with your account" : "Saved on this device"}</p>}
+            </div>
+          </details>
+
+          <button type="button" aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"} onClick={toggleScreen} className={iconButton}>
+            {fullscreen ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
+          </button>
         </div>
-      </details>
-      <button aria-label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"} onClick={toggleScreen} className="rounded-full p-3 hover:bg-current/10">
-        {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-      </button>
-      <progress aria-label="Chapter progress" value={percent} max="100" />
+      </div>
+      <progress aria-label="Chapter progress" value={percent} max="100" className="absolute inset-x-0 bottom-0 h-[3px] w-full appearance-none bg-current/10 accent-current [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-current" />
     </div>
-    <div className="reader-column">
-      <header className="mb-10 border-b border-current/20 pb-8">
-        <p className="text-sm font-medium uppercase tracking-[0.18em] opacity-75">Chapter {book.number}</p>
-        <h1 className="mt-3 text-[1.8em] leading-tight font-semibold tracking-tight">{chapterTitle}</h1>
+
+    <div className="mx-auto w-[min(var(--reader-width),calc(100%_-_2rem))] py-10 sm:w-[min(var(--reader-width),calc(100%_-_clamp(2rem,7vw,6rem)))] sm:py-16 [font-family:var(--reader-font)] [overflow-wrap:anywhere] text-[length:var(--reader-size)] leading-[var(--reader-line)] text-pretty">
+      <header className="mb-10 border-b border-current/15 pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-[family-name:var(--font-manrope)] text-[11px] font-semibold uppercase tracking-[0.14em] text-current/70">
+          <span className="tabular-nums">{volumeLabel ? `${volumeLabel} · ` : ""}Chapter {book.number}</span>
+          {publishedDate && (
+            <time dateTime={publishedDate.toISOString()} suppressHydrationWarning className="font-medium normal-case tracking-normal text-current/55">
+              {publishedLabel}
+            </time>
+          )}
+        </div>
+        <h1 className="mt-3 font-[family-name:var(--font-newsreader)] text-[clamp(1.9rem,5vw,2.6rem)] font-medium leading-[1.12] tracking-[-0.03em] text-balance">{chapterTitle}</h1>
       </header>
-      {importable && <p className="mb-5 text-sm">This browser has a guest position. <Link href="/library" className="underline">Review it in your library</Link></p>}
-      <article ref={article} aria-label="Chapter content">{children}</article>
+
+      {importable && <p className="mb-5 font-[family-name:var(--font-manrope)] text-sm text-current/75">This browser has a guest position. <Link href="/library" className="underline underline-offset-4">Review it in your library</Link></p>}
+
+      <article
+        ref={article}
+        aria-label="Chapter content"
+        className="[&_a]:underline [&_blockquote]:my-[var(--reader-gap)] [&_blockquote]:border-l-2 [&_blockquote]:border-current [&_blockquote]:pl-[1em] [&_hr]:mx-auto [&_hr]:my-[2em] [&_hr]:w-1/4 [&_hr]:opacity-40 [&_h1]:mb-[0.6em] [&_h1]:mt-[1.5em] [&_h1]:text-[1.25em] [&_h1]:font-semibold [&_h2]:mb-[0.6em] [&_h2]:mt-[1.5em] [&_h2]:text-[1.25em] [&_h2]:font-semibold [&_h3]:mb-[0.6em] [&_h3]:mt-[1.5em] [&_h3]:text-[1.25em] [&_h3]:font-semibold [&_h4]:mb-[0.6em] [&_h4]:mt-[1.5em] [&_h4]:text-[1.25em] [&_h4]:font-semibold [&_h5]:mb-[0.6em] [&_h5]:mt-[1.5em] [&_h5]:text-[1.25em] [&_h5]:font-semibold [&_h6]:mb-[0.6em] [&_h6]:mt-[1.5em] [&_h6]:text-[1.25em] [&_h6]:font-semibold [&_img]:my-[var(--reader-gap)] [&_ol]:my-[var(--reader-gap)] [&_ol]:pl-[1.4em] [&_ol]:[list-style:revert] [&_p]:my-[var(--reader-gap)] [&_pre]:my-[var(--reader-gap)] [&_pre]:block [&_pre]:overflow-x-auto [&_table]:my-[var(--reader-gap)] [&_table]:block [&_table]:overflow-x-auto [&_ul]:my-[var(--reader-gap)] [&_ul]:pl-[1.4em] [&_ul]:[list-style:revert] [&_[data-passage]]:my-[var(--reader-gap)]"
+      >
+        {children}
+      </article>
     </div>
-    {(notice || error || rereading) && <div role="status" className="reader-message">
-      {error || (rereading ? <>Rereading · Your main place is safe. <button className="font-semibold underline" onClick={() => resumeHere.current()}>Continue from here</button></> : notice)}
+
+    {(notice || error || rereading) && <div role="status" className="sticky bottom-4 z-20 mx-auto mb-4 w-fit max-w-[calc(100%-2rem)] rounded-[6px] border border-current/20 bg-inherit px-4 py-2.5 text-center font-[family-name:var(--font-manrope)] text-sm shadow-lg">
+      {error || (rereading ? <>Rereading · Your main place is safe. <button className="font-semibold underline underline-offset-4" onClick={() => resumeHere.current()}>Continue from here</button></> : notice)}
     </div>}
   </section>;
 }

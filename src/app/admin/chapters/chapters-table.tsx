@@ -26,7 +26,7 @@ const ChapterRow = React.memo<{ chap: ChapterData }>(({ chap }) => (
   <TableRow key={chap.id}>
     <TableCell title={chap.novel.title}>{shortifyString(chap.novel.title, 32)}</TableCell>
     <TableCell title={chap.title}>
-      <Link className="font-bold underline underline-offset-4" href={`/admin/chapters/edit/${chap.id}`}>
+      <Link className="text-sm font-semibold underline underline-offset-4" href={`/admin/chapters/edit/${chap.id}`}>
         {shortifyString(`[${chap.serial}] ${chap.title}`, 38)}
       </Link>
       <p className="mt-1 text-xs text-muted-foreground">

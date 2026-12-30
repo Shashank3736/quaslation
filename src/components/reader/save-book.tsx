@@ -20,6 +20,6 @@ export async function SaveBook({ owner, novelId, saved }: { owner: string; novel
     revalidatePath(`/novels/${book.slug}`);
   }
   return <form action={toggle}>
-    <Button variant="outline" type="submit">{present ? "Remove from library" : "Save to library"}</Button>
+    <Button variant="editorialOutline" type="submit">{present ? "Remove from library" : "Save to library"}</Button>
   </form>;
 }

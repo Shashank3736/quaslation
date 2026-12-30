@@ -4,9 +4,9 @@ import CreateNovelForm from './create-novel-form'
 
 const AdminNovelCreate = () => {
   return (
-    <div className='mx-4'>
+    <div className="py-4">
       <H2>Create New Novel</H2>
-      <CreateNovelForm />
+      <div className="mt-6"><CreateNovelForm /></div>
     </div>
   )
 }

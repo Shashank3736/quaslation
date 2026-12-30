@@ -54,7 +54,7 @@ export function ProfileForm({
 
   return <form onSubmit={handleSubmit} className="space-y-4">
     {status && <p role={status.type === "error" ? "alert" : "status"} aria-live="polite"
-      className={`rounded border-2 border-black px-3 py-2 text-sm font-medium dark:border-white ${status.type === "error" ? "bg-brutal-pink/20" : "bg-brutal-cyan/20"}`}>
+      className={`rounded-[4px] border px-3 py-2 text-sm font-medium ${status.type === "error" ? "border-[#E8B8B0] bg-[#FFF2F0] text-[#7D2B20] dark:border-[#5B2C2C] dark:bg-[#2A1717] dark:text-[#FFC5BF]" : "border-[#B9DFCB] bg-[#EEF9F2] text-[#1F5A3A] dark:border-[#244C36] dark:bg-[#14261B] dark:text-[#BDEBCF]"}`}>
       {status.message}
     </p>}
     <div className="space-y-2">
@@ -83,15 +83,15 @@ export function ProfileForm({
       <Textarea id="profile-bio" value={bio} maxLength={500} onChange={event => setBio(event.target.value)}
         disabled={isSubmitting} placeholder="A short introduction" />
     </div>
-    <fieldset className="space-y-3 rounded-lg border p-4">
-      <legend className="px-1 font-semibold">Public profile and privacy</legend>
+    <fieldset className="space-y-3 rounded-[5px] border border-[#E4DDD3] bg-[#FAF7F2] p-4 dark:border-[#302E3A] dark:bg-[#17161D]">
+      <legend className="px-1 text-xs font-semibold text-[#1D1A24] dark:text-[#F3EFE7]">Public profile and privacy</legend>
       {([
         ["profilePublic", "Make my profile visible"],
         ["favoritesPublic", "Show favorite novels"],
         ["reviewsPublic", "Show my reviews"],
         ["statsPublic", "Show community activity"],
       ] as const).map(([key, label]) => <label key={key} className="flex items-center gap-3 text-sm">
-        <input type="checkbox" checked={visibility[key]} disabled={isSubmitting || (key !== "profilePublic" && !visibility.profilePublic)}
+        <input type="checkbox" className="accent-[#3F52CE] dark:accent-[#93A5FF]" checked={visibility[key]} disabled={isSubmitting || (key !== "profilePublic" && !visibility.profilePublic)}
           onChange={event => setVisibility(current => key === "profilePublic" && !event.target.checked
             ? { profilePublic: false, favoritesPublic: false, reviewsPublic: false, statsPublic: false }
             : { ...current, [key]: event.target.checked })} />

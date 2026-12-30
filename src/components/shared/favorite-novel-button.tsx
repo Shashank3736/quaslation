@@ -9,11 +9,11 @@ import { setNovelFavorite } from "@/lib/actions/community";
 export function FavoriteNovelButton({ novelId, slug, favorite }: { novelId: number; slug: string; favorite: boolean }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
-  return <Button type="button" variant={favorite ? "outline" : "secondary"} disabled={pending}
+  return <Button type="button" variant="editorialOutline" className="gap-2" disabled={pending}
     aria-pressed={favorite} onClick={() => startTransition(async () => {
       const result = await setNovelFavorite({ novelId, slug, favorite: !favorite });
       if (result.success) router.refresh();
     })}>
-    <Bookmark className="mr-2 h-4 w-4" />{favorite ? "Favorited" : "Add to favorites"}
+    <Bookmark className="size-4" fill={favorite ? "currentColor" : "none"} aria-hidden="true" />{favorite ? "Favorited" : "Add to favorites"}
   </Button>;
 }

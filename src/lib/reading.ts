@@ -20,6 +20,7 @@ export const positionSchema = z.object({
 export type Position = z.infer<typeof positionSchema>;
 export const bookSchema = z.object({
   novelId: id, title: z.string(), slug: z.string(), chapterSlug: z.string(),
+  thumbnail: z.string().nullable().optional(),
   serial: z.number(), number: z.number(),
 });
 export type Book = z.infer<typeof bookSchema>;

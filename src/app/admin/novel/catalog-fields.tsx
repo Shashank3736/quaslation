@@ -29,7 +29,7 @@ export function CatalogFields() {
     )} />
   );
 
-  return <section className="space-y-5 rounded-xl border p-4" aria-labelledby="catalog-metadata-heading">
+  return <section className="space-y-5 rounded-[5px] border border-[#E4DDD3] bg-white p-5 dark:border-[#302E3A] dark:bg-[#1B1A22]" aria-labelledby="catalog-metadata-heading">
     <div>
       <h2 id="catalog-metadata-heading" className="text-xl font-semibold">Catalog details</h2>
       <p className="text-sm text-muted-foreground">Use one item per line. Leave unknown values blank; an unknown chapter total stays distinct from zero.</p>
@@ -41,12 +41,12 @@ export function CatalogFields() {
       {textField("releaseYear", "Original release year", "Unknown", "Leave blank if it is not verified.")}
       {textField("totalChapterCount", "Known total chapters", "Unknown", "Enter 0 only when zero is confirmed.")}
       <FormField control={form.control} name="originalStatus" render={({ field }) => <FormItem>
-        <FormLabel>Original status</FormLabel><FormControl><select {...field} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+        <FormLabel>Original status</FormLabel><FormControl><select {...field} className="h-10 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] px-3 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]">
           {workStatuses.map(status => <option key={status} value={status}>{status === "UNKNOWN" ? "Unknown" : status[0] + status.slice(1).toLowerCase()}</option>)}
         </select></FormControl><FormMessage />
       </FormItem>} />
       <FormField control={form.control} name="translationStatus" render={({ field }) => <FormItem>
-        <FormLabel>Translation status</FormLabel><FormControl><select {...field} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+        <FormLabel>Translation status</FormLabel><FormControl><select {...field} className="h-10 w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] px-3 text-sm text-[#1D1A24] outline-none focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF]">
           {workStatuses.map(status => <option key={status} value={status}>{status === "UNKNOWN" ? "Unknown" : status[0] + status.slice(1).toLowerCase()}</option>)}
         </select></FormControl><FormMessage />
       </FormItem>} />
@@ -59,7 +59,7 @@ export function CatalogFields() {
       {listField("tags", "Tags", "Academy\nSlow life", "Use descriptive, consistent terms.")}
       {listField("warnings", "Content warnings", "Violence\nMature themes", "Shown clearly on the public novel page.")}
     </div>
-    <FormField control={form.control} name="staffPick" render={({ field }) => <FormItem className="flex items-center gap-3 rounded-md border p-3">
+    <FormField control={form.control} name="staffPick" render={({ field }) => <FormItem className="flex items-center gap-3 rounded-[4px] border border-[#E4DDD3] p-3 dark:border-[#302E3A]">
       <FormControl><input type="checkbox" checked={field.value} onChange={field.onChange} onBlur={field.onBlur} ref={field.ref} name={field.name} className="h-4 w-4" /></FormControl>
       <div><FormLabel>Feature as a staff pick</FormLabel><FormDescription>Featured novels lead discovery when a reader has few signals.</FormDescription></div>
       <FormMessage />

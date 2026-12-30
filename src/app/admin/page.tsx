@@ -12,20 +12,25 @@ export default async function AdminPage() {
   const late = pending.filter(row => row.late).length;
   return <div className="space-y-6">
     <QueueRefresh />
-    <h1 className="text-3xl font-bold">Publishing workspace</h1>
-    {(late > 0 || issues.length > 0) && <p role="alert" className="rounded-lg border-2 border-destructive p-4">
+    <div className="border-b border-[#E7E0D6] pb-6 dark:border-[#272531]">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#3F52CE] dark:text-[#9FB0FF]">Admin</p>
+      <h1 className="mt-2 font-[family-name:var(--font-newsreader)] text-[2.25rem] font-medium leading-tight tracking-[-0.03em]">Publishing workspace</h1>
+    </div>
+    {(late > 0 || issues.length > 0) && <p role="alert" className="rounded-[5px] border border-[#E8B8B0] bg-[#FFF2F0] p-4 text-sm text-[#7D2B20] dark:border-[#5B2C2C] dark:bg-[#2A1717] dark:text-[#FFC5BF]">
       {late > 0 ? "A release or unlock is over four minutes late. " : "A delivery needs attention. "}
-      <Link className="font-bold underline" href="/admin/chapters">Check the release queue</Link>
+      <Link className="font-semibold underline underline-offset-4" href="/admin/chapters">Check the release queue</Link>
     </p>}
     <div className="flex flex-wrap gap-3">
       <Button asChild><Link href="/admin/novel/create">Create novel</Link></Button>
       <Button variant="outline" asChild><Link href="/admin/team">Invite a teammate</Link></Button>
       <Button variant="outline" asChild><Link href="/admin/providers">Translation providers</Link></Button>
     </div>
-    <Card accent="cyan" className="space-y-3 p-5">
-      <h2 className="text-xl font-bold">Manage chapters</h2>
-      {!novels.length && <p>Create a novel to start adding chapters.</p>}
-      {novels.map(n => <Link className="block border-t py-3 hover:underline" href={`/admin/chapters/${n.id}`} key={n.id}>{n.title} →</Link>)}
+    <Card className="p-5">
+      <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Manage chapters</h2>
+      {!novels.length && <p className="mt-3 text-sm text-[#655F6D] dark:text-[#AAA5B7]">Create a novel to start adding chapters.</p>}
+      <div className="mt-4 border-t border-[#E7E0D6] dark:border-[#272531]">
+        {novels.map(n => <Link className="flex items-center justify-between gap-3 border-b border-[#E7E0D6] py-3.5 text-sm font-medium transition-colors hover:text-[#3F52CE] dark:border-[#272531] dark:hover:text-[#A9B9FF]" href={`/admin/chapters/${n.id}`} key={n.id}>{n.title}<span aria-hidden="true">→</span></Link>)}
+      </div>
     </Card>
   </div>;
 }

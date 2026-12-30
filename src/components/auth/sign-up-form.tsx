@@ -90,7 +90,7 @@ export function SignUpForm({ nextPath }: { nextPath: string }) {
           <p
             role="alert"
             aria-live="polite"
-            className="rounded border-2 border-black bg-brutal-pink/20 px-3 py-2 text-sm font-medium dark:border-white"
+            className="rounded-[4px] border border-[#E8B8B0] bg-[#FFF2F0] px-3 py-2 text-sm font-medium text-[#7D2B20] dark:border-[#5B2C2C] dark:bg-[#2A1717] dark:text-[#FFC5BF]"
           >
             {error}
           </p>
@@ -100,7 +100,7 @@ export function SignUpForm({ nextPath }: { nextPath: string }) {
           <p
             role="status"
             aria-live="polite"
-            className="rounded border-2 border-black bg-brutal-cyan/20 px-3 py-2 text-sm font-medium dark:border-white"
+            className="rounded-[4px] border border-[#B9DFCB] bg-[#EEF9F2] px-3 py-2 text-sm font-medium text-[#1F5A3A] dark:border-[#244C36] dark:bg-[#14261B] dark:text-[#BDEBCF]"
           >
             {message}
           </p>

@@ -4,15 +4,15 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const cardVariants = cva(
-  "rounded-lg border-brutal-mobile md:border-brutal border-black dark:border-white bg-card text-card-foreground shadow-brutal-sm dark:shadow-brutal-sm-dark md:shadow-brutal-lg md:dark:shadow-brutal-lg-dark",
+  "rounded-[5px] border border-[#E4DDD3] bg-white text-[#1D1A24] shadow-none dark:border-[#302E3A] dark:bg-[#1B1A22] dark:text-[#F3EFE7]",
   {
     variants: {
       accent: {
         none: "",
-        yellow: "border-l-[4px] md:border-l-[6px] border-l-brutal-yellow",
-        pink: "border-l-[4px] md:border-l-[6px] border-l-brutal-pink",
-        cyan: "border-l-[4px] md:border-l-[6px] border-l-brutal-cyan",
-        purple: "border-l-[4px] md:border-l-[6px] border-l-brutal-purple",
+        yellow: "border-l-4 border-l-[#C98A2E] dark:border-l-[#F3C77B]",
+        pink: "border-l-4 border-l-[#C56A66] dark:border-l-[#FFB4A9]",
+        cyan: "border-l-4 border-l-[#3B9BC4] dark:border-l-[#81D2ED]",
+        purple: "border-l-4 border-l-[#617AFF] dark:border-l-[#93A5FF]",
       },
     },
     defaultVariants: {
@@ -55,7 +55,7 @@ const CardTitle = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "text-2xl font-semibold leading-none tracking-tight",
+      "font-[family-name:var(--font-newsreader)] text-2xl font-semibold leading-tight tracking-[-0.015em]",
       className
     )}
     {...props}
@@ -69,7 +69,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]", className)}
     {...props}
   />
 ))
