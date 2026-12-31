@@ -13,7 +13,7 @@ export function ReportQueue({ reports }: { reports: OpenCommunityReport[] }) {
   const [status, setStatus] = useState("");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
-  async function run(report: OpenCommunityReport, action: "HIDE" | "RESTORE" | "REMOVE_RATING" | "RESOLVED" | "DISMISSED") {
+  async function run(report: OpenCommunityReport, action: "HIDE" | "RESTORE" | "REMOVE_RATING" | "RESTORE_RATING" | "RESOLVED" | "DISMISSED") {
     startTransition(async () => {
       const result = action === "RESOLVED" || action === "DISMISSED"
         ? await resolveCommunityReport({ reportId: report.id, state: action, reason })
@@ -36,12 +36,16 @@ export function ReportQueue({ reports }: { reports: OpenCommunityReport[] }) {
       </header>
       {report.details && <p className="text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">Reporter note: {report.details}</p>}
       {report.content && <blockquote className="whitespace-pre-wrap border-l-2 border-[#DDD5CA] pl-3 text-sm leading-6 dark:border-[#3A3845]">{report.content}</blockquote>}
-      {report.rating !== null && <p className="text-sm">Rating: {report.rating} / 5</p>}
+      {report.rating !== null && <p className="text-sm">Rating: {report.rating} / 5{report.ratingRemoved && " (removed)"}</p>}
       {report.hidden && <p className="text-xs font-semibold text-[#8A5A17] dark:text-[#F3C77B]">Already hidden</p>}
       <div className="flex flex-wrap gap-2">
         {!report.hidden && <Button size="sm" disabled={pending} onClick={() => run(report, "HIDE")}>{report.target === "COMMENT" ? "Hide comment" : "Hide review"}</Button>}
         {report.hidden && <Button size="sm" variant="outline" disabled={pending} onClick={() => run(report, "RESTORE")}>Restore</Button>}
-        {report.target === "REVIEW" && report.rating !== null && <Button size="sm" variant="outline" disabled={pending} onClick={() => run(report, "REMOVE_RATING")}>Remove rating</Button>}
+        {report.target === "REVIEW" && report.rating !== null && (
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => run(report, report.ratingRemoved ? "RESTORE_RATING" : "REMOVE_RATING")}>
+            {report.ratingRemoved ? "Restore rating" : "Remove rating"}
+          </Button>
+        )}
         <Button size="sm" variant="secondary" disabled={pending} onClick={() => run(report, "DISMISSED")}>Dismiss</Button>
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(report, "RESOLVED")}>Resolve without change</Button>
       </div>

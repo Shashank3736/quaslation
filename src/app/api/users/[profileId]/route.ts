@@ -1,6 +1,7 @@
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { hasPublishedChapter } from "@/lib/db/catalog";
 import { chapter, chapterRelease, comment, novel, novelFavorite, review } from "@/lib/db/schema";
 import { publicProfile } from "@/lib/public-profile";
 
@@ -12,7 +13,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
     const [favorites, reviews, stats] = await Promise.all([
       record.favoritesPublic ? db.select({ title: novel.title, slug: novel.slug }).from(novelFavorite)
         .innerJoin(novel, eq(novel.id, novelFavorite.novelId))
-        .where(and(eq(novelFavorite.profileId, record.userId), isNotNull(novel.publishedAt)))
+        .where(and(eq(novelFavorite.profileId, record.userId), hasPublishedChapter()))
         .orderBy(desc(novelFavorite.createdAt)).limit(100) : Promise.resolve([]),
       record.reviewsPublic ? db.select({ title: novel.title, slug: novel.slug, rating: review.rating,
         ratingRemoved: review.ratingRemoved, content: review.content, updatedAt: review.updatedAt })
@@ -24,7 +25,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pro
           .innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
           .where(and(eq(comment.userId, record.userId), eq(comment.isHidden, false), sql`${chapterRelease.publicAt} <= now()`)),
         db.select({ total: count() }).from(review).where(and(eq(review.profileId, record.userId), eq(review.isHidden, false))),
-        db.select({ total: count() }).from(novelFavorite).where(eq(novelFavorite.profileId, record.userId)),
+        db.select({ total: count() }).from(novelFavorite).innerJoin(novel, eq(novel.id, novelFavorite.novelId))
+          .where(and(eq(novelFavorite.profileId, record.userId), hasPublishedChapter())),
       ]).then(rows => ({ comments: rows[0][0]?.total ?? 0, reviews: rows[1][0]?.total ?? 0, favorites: rows[2][0]?.total ?? 0 })) : Promise.resolve(null),
     ]);
     return NextResponse.json({

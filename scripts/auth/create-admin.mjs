@@ -45,15 +45,20 @@ function requireEnv(name) {
   return value;
 }
 
-function assertSafeTarget(targetUrl, developmentRef) {
-  const parsed = new URL(targetUrl);
-  const username = decodeURIComponent(parsed.username);
-  const matches =
-    username.endsWith(`.${developmentRef}`) ||
-    parsed.hostname.includes(`${developmentRef}.supabase.co`);
-  if (!matches) {
+function assertSafeTargets(client, supabaseUrl, developmentRef) {
+  const direct = client.host === `db.${developmentRef}.supabase.co`;
+  const pooled = client.host.endsWith(".pooler.supabase.com") &&
+    client.user.endsWith(`.${developmentRef}`);
+  if (!direct && !pooled) {
     throw new Error(
       "Refusing to write: DIRECT_URL does not target DEVELOPMENT_SUPABASE_PROJECT_REF"
+    );
+  }
+  const auth = new URL(supabaseUrl);
+  if (auth.origin !== `https://${developmentRef}.supabase.co` ||
+      auth.username || auth.password || auth.pathname !== "/" || auth.search || auth.hash) {
+    throw new Error(
+      "Refusing to write: NEXT_PUBLIC_SUPABASE_URL does not target DEVELOPMENT_SUPABASE_PROJECT_REF"
     );
   }
 }
@@ -85,7 +90,11 @@ async function main() {
   const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
   const targetUrl = requireEnv("DIRECT_URL");
   const developmentRef = requireEnv("DEVELOPMENT_SUPABASE_PROJECT_REF");
-  assertSafeTarget(targetUrl, developmentRef);
+  const client = new pg.Client({
+    connectionString: targetUrl,
+    ssl: getSslConfig(),
+  });
+  assertSafeTargets(client, supabaseUrl, developmentRef);
 
   const authHeaders = {
     apikey: serviceKey,
@@ -155,10 +164,6 @@ async function main() {
     userId = createBody.id;
   }
 
-  const client = new pg.Client({
-    connectionString: targetUrl,
-    ssl: getSslConfig(),
-  });
   await client.connect();
   try {
     const result = await client.query(

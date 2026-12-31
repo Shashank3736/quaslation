@@ -9,7 +9,7 @@ import {
 
 export type CatalogFilters = { q?: string; genre?: string; tag?: string; status?: string };
 
-const hasPublishedChapter = () => exists(db.select({ id: chapter.id }).from(chapter)
+export const hasPublishedChapter = () => exists(db.select({ id: chapter.id }).from(chapter)
   .where(and(eq(chapter.novelId, novel.id), isNotNull(chapter.publishedAt))));
 
 export async function listCatalogNovels(filters: CatalogFilters = {}) {

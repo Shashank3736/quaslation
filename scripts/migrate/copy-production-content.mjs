@@ -19,6 +19,7 @@ import process from "node:process";
 import dotenv from "dotenv";
 import pg from "pg";
 import { TABLES } from "./content-tables.mjs";
+import { fields } from "./v4/rehearsal.mjs";
 
 dotenv.config({ path: ".env.local" });
 
@@ -110,7 +111,7 @@ async function exportTable(sourceRef, table) {
   let lastId = 0;
 
   while (true) {
-    const sql = `select row_to_json(t) as row from (select * from "${table.name}" where id > ${lastId} order by id limit ${PAGE_SIZE}) t`;
+    const sql = `select row_to_json(t) as row from (select ${fields(table)} from "${table.name}" where id > ${lastId} order by id limit ${PAGE_SIZE}) t`;
     const page = querySource(sourceRef, sql).map((entry) => entry.row);
     rows.push(...page);
 
@@ -128,9 +129,60 @@ async function exportTable(sourceRef, table) {
   return rows;
 }
 
-function getSourceStats(sourceRef, table) {
-  const sql = `select count(*)::bigint as count, md5(coalesce(string_agg(md5(row_to_json(t)::text), '' order by t.id), '')) as hash from "${table.name}" t`;
-  return querySource(sourceRef, sql)[0];
+function statsSql(table) {
+  return `select count(*)::bigint as count,
+    md5(coalesce(string_agg(md5(row_to_json(t)::text), '' order by t.id), '')) as hash
+    from (select ${fields(table)} from "${table.name}") t`;
+}
+
+async function verifyCopy(client, sourceStats) {
+  console.log("Verifying copied content...");
+  const foreignKeyChecks = [
+    [
+      "Novel.richTextId -> RichText.id",
+      'select count(*)::int as count from "Novel" n left join "RichText" r on r.id = n."richTextId" where r.id is null',
+    ],
+    [
+      "Volume.novelId -> Novel.id",
+      'select count(*)::int as count from "Volume" v left join "Novel" n on n.id = v."novelId" where n.id is null',
+    ],
+    [
+      "Chapter.novelId -> Novel.id",
+      'select count(*)::int as count from "Chapter" c left join "Novel" n on n.id = c."novelId" where n.id is null',
+    ],
+    [
+      "Chapter.volumeId -> Volume.id",
+      'select count(*)::int as count from "Chapter" c left join "Volume" v on v.id = c."volumeId" where v.id is null',
+    ],
+    [
+      "Chapter.richTextId -> RichText.id",
+      'select count(*)::int as count from "Chapter" c left join "RichText" r on r.id = c."richTextId" where r.id is null',
+    ],
+  ];
+
+  for (const [label, sql] of foreignKeyChecks) {
+    const result = await client.query(sql);
+    if (result.rows[0].count !== 0) {
+      throw new Error(`Foreign-key verification failed: ${label}`);
+    }
+  }
+
+  for (const table of TABLES) {
+    const [targetStats] = (await client.query(statsSql(table))).rows;
+    const source = sourceStats.get(table.name);
+
+    if (
+      String(targetStats.count) !== String(source.count) ||
+      targetStats.hash !== source.hash
+    ) {
+      throw new Error(
+        `Verification failed for ${table.name}: source=${source.count}/${source.hash} target=${targetStats.count}/${targetStats.hash}`
+      );
+    }
+    console.log(
+      `${table.name}: ${source.count} rows verified (${source.hash})`
+    );
+  }
 }
 
 async function main() {
@@ -165,7 +217,7 @@ async function main() {
     const sourceStats = new Map();
     for (const table of TABLES) {
       exported.set(table.name, await exportTable(sourceRef, table));
-      sourceStats.set(table.name, getSourceStats(sourceRef, table));
+      sourceStats.set(table.name, querySource(sourceRef, statsSql(table))[0]);
     }
 
     console.log("Importing content into development database...");
@@ -190,74 +242,24 @@ async function main() {
           });
 
           await client.query(
-            `INSERT INTO "${table.name}" (${table.columns
-              .map((column) => `"${column}"`)
-              .join(", ")}) VALUES ${placeholders.join(", ")}`,
+            `INSERT INTO "${table.name}" (${fields(table)}) VALUES ${placeholders.join(", ")}`,
             values
           );
         }
-
-        await client.query(
-          `SELECT setval(pg_get_serial_sequence('"${table.name}"', 'id'), COALESCE(MAX(id), 1), MAX(id) IS NOT NULL) FROM "${table.name}"`
-        );
       }
 
+      await verifyCopy(client, sourceStats);
+      for (const table of TABLES) {
+        // RESTART rolls back with the inserts if the transaction fails.
+        const { rows: [{ next }] } = await client.query(
+          `SELECT COALESCE(MAX(id), 0)::bigint + 1 AS next FROM "${table.name}"`
+        );
+        await client.query(`ALTER SEQUENCE public."${table.name}_id_seq" RESTART WITH ${next}`);
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
-    }
-
-    console.log("Verifying copied content...");
-    const foreignKeyChecks = [
-      [
-        "Novel.richTextId -> RichText.id",
-        'select count(*)::int as count from "Novel" n left join "RichText" r on r.id = n."richTextId" where r.id is null',
-      ],
-      [
-        "Volume.novelId -> Novel.id",
-        'select count(*)::int as count from "Volume" v left join "Novel" n on n.id = v."novelId" where n.id is null',
-      ],
-      [
-        "Chapter.novelId -> Novel.id",
-        'select count(*)::int as count from "Chapter" c left join "Novel" n on n.id = c."novelId" where n.id is null',
-      ],
-      [
-        "Chapter.volumeId -> Volume.id",
-        'select count(*)::int as count from "Chapter" c left join "Volume" v on v.id = c."volumeId" where v.id is null',
-      ],
-      [
-        "Chapter.richTextId -> RichText.id",
-        'select count(*)::int as count from "Chapter" c left join "RichText" r on r.id = c."richTextId" where r.id is null',
-      ],
-    ];
-
-    for (const [label, sql] of foreignKeyChecks) {
-      const result = await client.query(sql);
-      if (result.rows[0].count !== 0) {
-        throw new Error(`Foreign-key verification failed: ${label}`);
-      }
-    }
-
-    for (const table of TABLES) {
-      const targetStats = (
-        await client.query(
-          `select count(*)::bigint as count, md5(coalesce(string_agg(md5(row_to_json(t)::text), '' order by t.id), '')) as hash from "${table.name}" t`
-        )
-      ).rows[0];
-      const source = sourceStats.get(table.name);
-
-      if (
-        String(targetStats.count) !== String(source.count) ||
-        targetStats.hash !== source.hash
-      ) {
-        throw new Error(
-          `Verification failed for ${table.name}: source=${source.count}/${source.hash} target=${targetStats.count}/${targetStats.hash}`
-        );
-      }
-      console.log(
-        `${table.name}: ${source.count} rows verified (${source.hash})`
-      );
     }
 
     console.log("Production content copy complete.");

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { getCurrentProfile } from "@/lib/auth/server";
 import { db } from "@/lib/db";
+import { hasPublishedChapter } from "@/lib/db/catalog";
 import { chapter, chapterRelease, comment, novel, novelFavorite, review } from "@/lib/db/schema";
 import { publicProfile } from "@/lib/public-profile";
 
@@ -17,7 +18,7 @@ export default async function ReaderProfilePage({ params }: { params: Promise<{ 
   const [favorites, reviews, stats] = await Promise.all([
     owner.favoritesPublic || self ? db.select({ id: novel.id, slug: novel.slug, title: novel.title })
       .from(novelFavorite).innerJoin(novel, eq(novel.id, novelFavorite.novelId))
-      .where(and(eq(novelFavorite.profileId, owner.userId), isNotNull(novel.publishedAt)))
+      .where(and(eq(novelFavorite.profileId, owner.userId), hasPublishedChapter()))
       .orderBy(desc(novelFavorite.createdAt)).limit(100) : Promise.resolve([]),
     owner.reviewsPublic || self ? db.select({ id: review.id, title: novel.title, slug: novel.slug,
       rating: review.rating, ratingRemoved: review.ratingRemoved, content: review.content,
@@ -30,7 +31,8 @@ export default async function ReaderProfilePage({ params }: { params: Promise<{ 
         .innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
         .where(and(eq(comment.userId, owner.userId), eq(comment.isHidden, false), sql`${chapterRelease.publicAt} <= now()`)),
       db.select({ total: count() }).from(review).where(and(eq(review.profileId, owner.userId), eq(review.isHidden, false))),
-      db.select({ total: count() }).from(novelFavorite).where(eq(novelFavorite.profileId, owner.userId)),
+      db.select({ total: count() }).from(novelFavorite).innerJoin(novel, eq(novel.id, novelFavorite.novelId))
+        .where(and(eq(novelFavorite.profileId, owner.userId), hasPublishedChapter())),
     ]) : Promise.resolve(null),
   ]);
   const metrics = stats ? [

@@ -1,13 +1,13 @@
 import "server-only";
 
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from ".";
 import { chapter, communityReport, comment, moderationAction, novel, review } from "./schema";
 
 export type OpenCommunityReport = {
   id: number; target: "COMMENT" | "REVIEW"; targetId: number; reason: string; details: string | null;
   createdAt: Date; content: string | null; rating: number | null; novelTitle: string | null;
-  url: string | null; hidden: boolean;
+  url: string | null; hidden: boolean; ratingRemoved: boolean;
 };
 
 export async function openCommunityReports(): Promise<OpenCommunityReport[]> {
@@ -31,11 +31,11 @@ export async function openCommunityReports(): Promise<OpenCommunityReport[]> {
   return rows.map(row => {
     if (row.target === "COMMENT") {
       const target = commentById.get(row.targetId);
-      return { ...row, content: target?.content ?? null, rating: null, novelTitle: target?.title ?? null,
+      return { ...row, content: target?.content ?? null, rating: null, ratingRemoved: false, novelTitle: target?.title ?? null,
         url: target ? `/novels/${target.novelSlug}/${target.chapterSlug}` : null, hidden: target?.hidden ?? true };
     }
     const target = reviewById.get(row.targetId);
-    return { ...row, content: target?.content ?? null, rating: target && !target.ratingRemoved ? target.rating : null,
+    return { ...row, content: target?.content ?? null, rating: target?.rating ?? null, ratingRemoved: target?.ratingRemoved ?? false,
       novelTitle: target?.title ?? null, url: target ? `/novels/${target.slug}` : null, hidden: target?.hidden ?? true };
   });
 }
@@ -43,5 +43,5 @@ export async function openCommunityReports(): Promise<OpenCommunityReport[]> {
 export async function recentModerationActions() {
   return db.select({ target: moderationAction.target, targetId: moderationAction.targetId,
     kind: moderationAction.kind, reason: moderationAction.reason, createdAt: moderationAction.createdAt })
-    .from(moderationAction).orderBy(moderationAction.createdAt).limit(100).then(rows => rows.reverse());
+    .from(moderationAction).orderBy(desc(moderationAction.createdAt), desc(moderationAction.id)).limit(100);
 }

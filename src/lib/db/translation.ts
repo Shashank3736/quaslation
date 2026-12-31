@@ -9,7 +9,8 @@ import { novelGlossary, translationProvider, translationUsage } from "./schema";
 import { permissions, type Tx } from "./revisions";
 import { TeamError } from "./team";
 
-const MAX_SOURCE_CHARS = 200000;
+// Matches the translation_usage_characters constraint on TranslationUsage.
+const MAX_INPUT_CHARS = 200000;
 const REQUEST_TIMEOUT_MS = 90000;
 
 function publicAddress(address: string) {
@@ -48,7 +49,8 @@ export async function validateProviderEndpoint(value: string) {
 
 type Provider = typeof translationProvider.$inferSelect;
 
-async function reserve(tx: Tx, actor: string, novelId: number, providerId: number, source: string) {
+async function reserve(tx: Tx, actor: string, novelId: number, providerId: number,
+  source: string, sourceLanguage: string, targetLanguage: string) {
   const rights = await permissions(tx, actor, novelId);
   if (!rights.write) throw new TeamError("Translator access is required.");
   const [provider] = await tx.select().from(translationProvider)
@@ -69,9 +71,12 @@ async function reserve(tx: Tx, actor: string, novelId: number, providerId: numbe
   if (provider.kind === "OPENAI_COMPATIBLE" || provider.kind === "CUSTOM")
     await validateProviderEndpoint(provider.endpoint?.trim() ||
       (provider.kind === "OPENAI_COMPATIBLE" ? "https://api.openai.com/v1/chat/completions" : ""));
-  if (!source.trim() || source.length > MAX_SOURCE_CHARS)
+  if (!source || source.length > MAX_INPUT_CHARS)
     throw new TeamError("Enter source text up to 200,000 characters.");
-  const inputCharacters = Array.from(source).length;
+  const text = prompt(source, sourceLanguage, targetLanguage, await glossaryFor(tx, novelId));
+  const inputCharacters = Array.from(text).length;
+  if (inputCharacters > MAX_INPUT_CHARS)
+    throw new TeamError("The source, glossary and instructions exceed 200,000 characters. Shorten the source or glossary.");
   const start = new Date();
   start.setUTCHours(0, 0, 0, 0);
   const [usage] = await tx.select({
@@ -90,11 +95,11 @@ async function reserve(tx: Tx, actor: string, novelId: number, providerId: numbe
   await tx.insert(translationUsage).values({
     requestId, providerId, contributorId: actor, novelId, inputCharacters,
   });
-  return { provider, requestId };
+  return { provider, requestId, text };
 }
 
-async function glossaryFor(novelId: number) {
-  return db.select({ sourceTerm: novelGlossary.sourceTerm,
+async function glossaryFor(tx: Tx, novelId: number) {
+  return tx.select({ sourceTerm: novelGlossary.sourceTerm,
     preferredTranslation: novelGlossary.preferredTranslation, note: novelGlossary.note })
     .from(novelGlossary).where(eq(novelGlossary.novelId, novelId))
     .orderBy(novelGlossary.sourceTerm).limit(300);
@@ -193,11 +198,9 @@ export async function translateSource(input: {
   if (!sourceLanguage || !targetLanguage || sourceLanguage === targetLanguage)
     throw new TeamError("Choose two different languages.");
   const reservation = await db.transaction(tx =>
-    reserve(tx, input.actor, input.novelId, input.providerId, source));
+    reserve(tx, input.actor, input.novelId, input.providerId, source, sourceLanguage, targetLanguage));
   try {
-    const terms = await glossaryFor(input.novelId);
-    const translatedText = await generate(reservation.provider,
-      prompt(source, sourceLanguage, targetLanguage, terms), sourceLanguage, targetLanguage);
+    const translatedText = await generate(reservation.provider, reservation.text, sourceLanguage, targetLanguage);
     await db.update(translationUsage).set({ state: "SUCCEEDED", completedAt: new Date() })
       .where(eq(translationUsage.requestId, reservation.requestId));
     return { translatedText, requestId: reservation.requestId };

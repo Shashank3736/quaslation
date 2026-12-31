@@ -67,7 +67,7 @@ export async function saveNovelReview(data: { novelId: number; rating: number; c
   if (!book) return { success: false, error: "Novel unavailable." };
   await db.insert(review).values({ novelId: data.novelId, profileId: actor.id, rating: data.rating, content: content || null })
     .onConflictDoUpdate({ target: [review.profileId, review.novelId], set: {
-      rating: data.rating, content: content || null, ratingRemoved: false, updatedAt: new Date(),
+      rating: data.rating, content: content || null, updatedAt: new Date(),
     } });
   revalidatePath(`/novels/${book.slug}`);
   revalidatePath("/novels");
@@ -110,16 +110,20 @@ export async function reportCommunityContent(data: {
 }
 
 export async function moderateCommunityContent(data: {
-  target: ReportTarget; targetId: number; kind: "HIDE" | "RESTORE" | "REMOVE_RATING";
+  target: ReportTarget; targetId: number; kind: "HIDE" | "RESTORE" | "REMOVE_RATING" | "RESTORE_RATING";
   reason: string; reportId?: number;
 }): Promise<CommunityResult> {
   const actor = await getCurrentProfile();
   if (!actor || !(await hasWorkspace(actor.id, "moderator"))) return { success: false, error: "Moderator access required." };
-  if (!data || !["COMMENT", "REVIEW"].includes(data.target) || !["HIDE", "RESTORE", "REMOVE_RATING"].includes(data.kind) || typeof data.reason !== "string")
+  if (!data || !["COMMENT", "REVIEW"].includes(data.target) || !["HIDE", "RESTORE", "REMOVE_RATING", "RESTORE_RATING"].includes(data.kind) || typeof data.reason !== "string")
     return { success: false, error: "Invalid moderation action." };
   const reason = data.reason.trim();
   if (!positiveId(data.targetId) || reason.length < 3 || reason.length > 1000) return { success: false, error: "Add a short moderation reason." };
-  if (data.kind === "REMOVE_RATING" && data.target !== "REVIEW") return { success: false, error: "Ratings belong to reviews." };
+  const ratingAction = data.kind === "REMOVE_RATING" || data.kind === "RESTORE_RATING";
+  if (ratingAction && data.target !== "REVIEW") return { success: false, error: "Ratings belong to reviews." };
+  // The audit enum uses RESTORE for both content and ratings.
+  const auditReason = data.kind === "RESTORE_RATING" ? `Rating restored. ${reason}` : reason;
+  if (auditReason.length > 1000) return { success: false, error: "Shorten the moderation reason." };
   try {
     await db.transaction(async tx => {
       if (positiveId(data.reportId)) {
@@ -132,18 +136,18 @@ export async function moderateCommunityContent(data: {
         const [target] = await tx.select({ id: comment.id, chapterId: comment.chapterId })
           .from(comment).where(eq(comment.id, data.targetId)).limit(1);
         if (!target) throw new Error("Content not found.");
-        if (data.kind === "REMOVE_RATING") throw new Error("Invalid action.");
         const hidden = data.kind === "HIDE";
         await tx.update(comment).set({ isHidden: hidden, updatedAt: new Date() }).where(eq(comment.id, target.id));
       } else {
         const [target] = await tx.select({ id: review.id }).from(review).where(eq(review.id, data.targetId)).limit(1);
         if (!target) throw new Error("Content not found.");
-        if (data.kind === "REMOVE_RATING") await tx.update(review).set({ ratingRemoved: true, updatedAt: new Date() }).where(eq(review.id, target.id));
-        else await tx.update(review).set({ isHidden: data.kind === "HIDE", updatedAt: new Date() }).where(eq(review.id, target.id));
+        const change = ratingAction ? { ratingRemoved: data.kind === "REMOVE_RATING" } : { isHidden: data.kind === "HIDE" };
+        await tx.update(review).set({ ...change, updatedAt: new Date() }).where(eq(review.id, target.id));
       }
       await tx.insert(moderationAction).values({
         actorId: actor.id, target: data.target, targetId: data.targetId,
-        reportId: positiveId(data.reportId) ? data.reportId : null, kind: data.kind, reason,
+        reportId: positiveId(data.reportId) ? data.reportId : null,
+        kind: data.kind === "RESTORE_RATING" ? "RESTORE" : data.kind, reason: auditReason,
       });
       if (positiveId(data.reportId)) await tx.update(communityReport).set({
         state: "RESOLVED", resolvedAt: new Date(), resolvedBy: actor.id,
