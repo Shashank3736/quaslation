@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { passages } from "../../src/lib/passages.ts";
-import { defaults, isEarlier, resolvePassage } from "../../src/lib/reading.ts";
+import { chapterProgressPercent, defaults, isEarlier, resolvePassage } from "../../src/lib/reading.ts";
 import { localClient } from "../migrate/v4/rehearsal.mjs";
 
 test("unchanged text survives layout and preceding edits, ambiguous or deleted text starts over", () => {
@@ -15,6 +15,17 @@ test("unchanged text survives layout and preceding edits, ambiguous or deleted t
   const repeated = passages("<p>The same passage.</p><p>The same passage.</p>");
   assert.equal(resolvePassage(repeated.anchors, point, 2), -1);
   assert.equal(resolvePassage(revised.anchors, { ...point, anchor: repeated.anchors[1] }, 3), -1);
+});
+
+test("visible chapter ends count as complete when the document cannot scroll further", () => {
+  const short = { top: 250, bottom: 450, height: 200 };
+  assert.equal(chapterProgressPercent(short, 150, 800, 0), 100);
+  assert.equal(chapterProgressPercent(short, 150, 800, 500), 0);
+  const long = { top: -500, bottom: 800, height: 1300 };
+  assert.equal(chapterProgressPercent(long, 150, 800, 0.5), 100);
+  assert.equal(chapterProgressPercent(long, 150, 800, 120), 50);
+  assert.equal(chapterProgressPercent(long, 150, 700, 0), 50);
+  assert.equal(chapterProgressPercent(short, 460, 800, 500), 100);
 });
 
 test("restoring the first line of a completed paragraph counts as rereading", () => {

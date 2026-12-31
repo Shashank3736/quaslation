@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { ArrowLeft, Maximize, MessageSquare, Minimize, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { defaults, isEarlier, resolvePassage, type Book, type Entry, type Position, type Preferences } from "@/lib/reading";
+import { chapterProgressPercent, defaults, isEarlier, resolvePassage, type Book, type Entry, type Position, type Preferences } from "@/lib/reading";
 import {
   readerChapterPath,
   readerChapterResponseSchema,
@@ -346,9 +346,8 @@ export function Reader({ owner, novel, initialChapter, currentUser, endContent }
         else break;
       }
       const bounds = active.article.getBoundingClientRect();
-      const percent = Math.max(0, Math.min(100, Math.round(
-        (line - bounds.top) / Math.max(1, bounds.height) * 100
-      )));
+      const remainingScroll = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      const percent = chapterProgressPercent(bounds, line, window.innerHeight, remainingScroll);
       const nodes = active.nodes;
       let left = 0, right = nodes.length;
       while (left < right) {
@@ -512,6 +511,7 @@ export function Reader({ owner, novel, initialChapter, currentUser, endContent }
         if (!current) return;
         const box = current.article.getBoundingClientRect();
         if (box.top < window.innerHeight && box.bottom > 0) {
+          setPercent(current.percent);
           latestPoint = { point: current.point, chapter: current.chapter };
           engaged = true;
           commit();

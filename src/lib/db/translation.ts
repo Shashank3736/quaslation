@@ -8,6 +8,7 @@ import { db } from ".";
 import { novelGlossary, translationProvider, translationUsage } from "./schema";
 import { permissions, type Tx } from "./revisions";
 import { TeamError } from "./team";
+import { resolveProviderCredential } from "../provider-credentials.mjs";
 
 // Matches the translation_usage_characters constraint on TranslationUsage.
 const MAX_INPUT_CHARS = 200000;
@@ -57,13 +58,9 @@ async function reserve(tx: Tx, actor: string, novelId: number, providerId: numbe
     .where(and(eq(translationProvider.id, providerId), eq(translationProvider.enabled, true)))
     .for("update");
   if (!provider) throw new TeamError("That provider is unavailable.");
-  const providerSecret = requiredSecret(provider);
-  if (provider.kind === "GEMINI" && !providerSecret)
-    throw new TeamError("Configure a server-side Gemini API key.");
+  requiredSecret(provider);
   if (provider.kind === "GRADIO") {
     const endpoint = provider.endpoint?.trim() || "";
-    if (provider.credentialEnv && !process.env[provider.credentialEnv]?.startsWith("hf_"))
-      throw new TeamError("Gradio credentials must be Hugging Face tokens.");
     if (endpoint.startsWith("https://")) await validateProviderEndpoint(endpoint);
     else if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(endpoint))
       throw new TeamError("Use a Gradio Space in owner/name format or a public HTTPS endpoint.");
@@ -115,12 +112,8 @@ function prompt(source: string, sourceLanguage: string, targetLanguage: string, 
 }
 
 function requiredSecret(provider: Provider) {
-  if (!provider.credentialEnv) return undefined;
-  if (provider.credentialEnv !== "GEMINI_API_KEY" &&
-      !/^TRANSLATION_PROVIDER_[A-Z0-9_]{1,80}$/.test(provider.credentialEnv))
-    throw new TeamError("This provider uses an unsupported credential setting.");
-  const secret = process.env[provider.credentialEnv];
-  if (!secret) throw new TeamError("The provider credential is not configured on the server.");
+  const { secret, error } = resolveProviderCredential(provider.kind, provider.credentialEnv, process.env);
+  if (error) throw new TeamError(error);
   return secret;
 }
 
@@ -161,7 +154,6 @@ async function generate(provider: Provider, text: string, sourceLanguage: string
     if (space.startsWith("https://")) await validateProviderEndpoint(space);
     else if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(space))
       throw new TeamError("Use a Gradio Space in owner/name format or a public HTTPS endpoint.");
-    if (key && !key.startsWith("hf_")) throw new TeamError("Gradio credentials must be Hugging Face tokens.");
     const client = await raceTimeout(GradioClient.connect(space, key ? { token: key as `hf_${string}` } : {}));
     const result = await raceTimeout(client.predict("/translate_text", {
       text, source_lang: sourceLanguage, target_lang: targetLanguage,

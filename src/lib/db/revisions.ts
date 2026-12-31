@@ -110,7 +110,11 @@ export async function saveRevision(actor: string, target: Target, expected: Snap
     const current = await latest(tx, target.chapterId);
     assertCurrent(current, expected);
     if (current.state === "IN_REVIEW") throw new TeamError("This submission is locked for review.");
-    if (!input.title.trim() || !input.markdown.trim()) throw new TeamError("Enter a title and translation.");
+    if (!input.title.trim()) throw new TeamError("Enter a chapter title.");
+    if (!input.markdown.trim()) {
+      if (submit) throw new TeamError("Enter a translation before requesting review.");
+      if (!input.sourceText.trim()) throw new TeamError("Enter source text or a translation.");
+    }
     const editing = current.state === "DRAFT";
     const contributors = editing || current.state === "CHANGES_REQUESTED" ? current.contributors : [];
     const values = {

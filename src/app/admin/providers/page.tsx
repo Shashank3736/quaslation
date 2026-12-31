@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { db } from "@/lib/db";
 import { translationProvider } from "@/lib/db/schema";
 import { translationUsageToday } from "@/lib/db/translation";
+import { resolveProviderCredential } from "@/lib/provider-credentials.mjs";
 import { ProviderForm } from "./provider-form";
 import { asc } from "drizzle-orm";
 
@@ -21,14 +22,12 @@ export default async function ProvidersPage() {
     </div>
     {!providers.length && <p className="rounded-[5px] border border-dashed border-[#D8D0C6] p-5 text-sm text-[#655F6D] dark:border-[#34323F] dark:text-[#AAA5B7]">No translation providers configured yet.</p>}
     {providers.map(provider => {
-      const envName = provider.credentialEnv;
-      const configured = !envName || ((envName === "GEMINI_API_KEY" || /^TRANSLATION_PROVIDER_[A-Z0-9_]{1,80}$/.test(envName)) &&
-        Boolean(process.env[envName]));
+      const { error } = resolveProviderCredential(provider.kind, provider.credentialEnv, process.env);
       const used = today.get(provider.id);
       return <Card key={provider.id} className="flex flex-col gap-4 p-5">
         <div>
           <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">{provider.name}</h2>
-          <p className="mt-1 text-sm text-[#655F6D] dark:text-[#AAA5B7]">{provider.kind} · {provider.enabled ? "Enabled" : "Paused"} · {configured ? "Credential configured" : "Credential missing"}</p>
+          <p className="mt-1 text-sm text-[#655F6D] dark:text-[#AAA5B7]">{provider.kind} · {provider.enabled ? "Enabled" : "Paused"} · {error ?? (provider.credentialEnv ? "Credential configured" : "No credential")}</p>
           <p className="mt-1 text-xs leading-5 text-[#746D7D] dark:text-[#A8A3B5]">Today · {used?.requests ?? 0} requests · {(used?.characters ?? 0).toLocaleString()} input characters
             {used?.failed ? " · " + used.failed + " failed" : ""}
             {used?.reserved ? " · " + used.reserved + " pending" : ""}</p>
@@ -42,7 +41,7 @@ export default async function ProvidersPage() {
     <Card className="p-5">
       <h2 className="font-[family-name:var(--font-newsreader)] text-2xl font-semibold">Add provider</h2>
       <div className="mt-4">
-        <ProviderForm add initial={{ id: 0, name: "", kind: "GEMINI", endpoint: null,
+        <ProviderForm key={providers.length} add initial={{ id: 0, name: "", kind: "GEMINI", endpoint: null,
           model: "gemini-3.8-flash", credentialEnv: "GEMINI_API_KEY",
           dailyRequestsPerTranslator: 40, dailyCharacters: 1000000, enabled: false }} />
       </div>

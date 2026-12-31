@@ -99,7 +99,7 @@ function Editor({ data, row, history, pending }: { data: Workspace; row: Entry; 
           className="mt-1 min-h-80 font-normal leading-relaxed" value={sourceText} onChange={e => { sourceRefState.current = e.target.value; setSourceText(e.target.value); }} />
       </label>
       <label className={`block min-w-0 font-semibold ${mobilePane === "source" ? "hidden lg:block" : ""}`}>Translation
-        <Textarea name="markdown" required maxLength={200000} readOnly={pending}
+        <Textarea name="markdown" maxLength={200000} readOnly={pending}
           className="mt-1 min-h-80 font-normal leading-relaxed" value={text} onChange={e => { translationRefState.current = e.target.value; setText(e.target.value); }} />
       </label>
     </div>

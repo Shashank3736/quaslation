@@ -47,6 +47,19 @@ export const mutation = z.discriminatedUnion("kind", [
 ]);
 export type Mutation = z.infer<typeof mutation>;
 
+export function chapterProgressPercent(
+  article: Pick<DOMRect, "top" | "bottom" | "height">,
+  readingLine: number,
+  viewportHeight: number,
+  remainingScroll: number,
+) {
+  // scrollHeight is rounded, but scrollY and the article bounds can be fractional.
+  if (remainingScroll <= 1 && article.height > 0 && article.bottom > 0 && article.bottom <= viewportHeight + 1) {
+    return 100;
+  }
+  return Math.max(0, Math.min(100, Math.round((readingLine - article.top) / Math.max(1, article.height) * 100)));
+}
+
 export function isEarlier(saved: Entry | undefined, serial: number, point: Position) {
   if (!saved) return false;
   if (saved.serial > serial) return true;

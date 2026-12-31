@@ -97,6 +97,23 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   const promoted = await client.query(`UPDATE "Profile" SET role='ADMIN' WHERE email=$1 AND role='MEMBER'`, [staff]);
   assert.equal(promoted.rowCount, 1);
   const click = (page, name) => page.getByRole("button", { name, exact: true }).click();
+  await admin.goto(base + "/admin/providers");
+  const provider = admin.locator("form").filter({ has: admin.getByRole("button", { name: "Add provider" }) });
+  const adapter = provider.locator('[name=kind]');
+  const credential = provider.locator('[name=credentialEnv]');
+  assert.equal(await credential.inputValue(), "GEMINI_API_KEY");
+  await adapter.selectOption("CUSTOM");
+  assert.equal(await credential.inputValue(), "");
+  await credential.fill("TRANSLATION_PROVIDER_CHAT");
+  await adapter.selectOption("OPENAI_COMPATIBLE");
+  assert.equal(await credential.inputValue(), "");
+  await provider.locator('[name=name]').fill("Test provider");
+  await credential.fill("GEMINI_API_KEY");
+  await click(provider, "Add provider");
+  await provider.getByRole("alert").filter({ hasText: "TRANSLATION_PROVIDER_" }).waitFor();
+  await adapter.selectOption("GEMINI");
+  assert.equal(await credential.inputValue(), "GEMINI_API_KEY");
+
   await admin.goto(base + `/admin/chapters/${book.id}/create`);
   await admin.fill('[name=title]', "Test chapter");
   // Leave the translation untouched. A source-only draft must be editable later.
@@ -107,6 +124,13 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   await admin.waitForURL("**/admin/chapters/edit/*");
   assert.equal(await admin.locator("textarea[name=sourceText]").inputValue(), "Starting text");
   assert.equal(await admin.locator("textarea[name=markdown]").inputValue(), "");
+  await admin.fill("textarea[name=sourceText]", "Starting text corrected");
+  await click(admin, "Save draft");
+  await admin.getByText("Draft saved.", { exact: true }).waitFor();
+  await admin.reload();
+  assert.equal(await admin.locator("textarea[name=sourceText]").inputValue(), "Starting text corrected");
+  await click(admin, "Request review");
+  await admin.getByText("Enter a translation before requesting review.", { exact: true }).waitFor();
   const adminEdit = admin.url();
   const chapterId = Number(adminEdit.split("/").at(-1));
   await admin.goto(base + "/admin/team");
@@ -258,8 +282,12 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   await client.query(`UPDATE "ChapterRelease" SET "releasedAt"=now()-interval '7 days 1 second', "publicAt"=now()-interval '1 second'
     WHERE "chapterId"=$1`, [chapterId]);
   assert.equal((await tick()).unlocked, 1);
+  // Fit the whole page in one viewport. Completion must not require a scroll event.
+  await guest.setViewportSize({ width: 1280, height: 4096 });
   await guest.reload();
   await guest.locator("article").getByText("Live correction").first().waitFor();
+  await guest.locator('progress[aria-label="Chapter progress"][value="100"]').waitFor({ state: "attached" });
+  await guest.setViewportSize({ width: 1280, height: 720 });
   await guest.goto(base + "/home");
   await listing.waitFor();
   console.log("Public unlock to reader and warm list (ms)", Date.now() - unlock);
@@ -317,6 +345,13 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
     VALUES ($1,$2,'Review to restore',4,true) RETURNING id`, [book.id, author.id]);
   await client.query(`INSERT INTO "CommunityReport" (target,"targetId","reporterId",reason)
     SELECT 'REVIEW',$1,id,'SPAM' FROM "Profile" WHERE email=$2`, [review.id, reader]);
+  await client.query('UPDATE "ProfileVisibility" SET "reviewsPublic"=false WHERE "profileId"=$1', [author.id]);
+  await client.query(`UPDATE "Review" SET content='Private edit after report',rating=2 WHERE id=$1`, [review.id]);
+  const privateDashboard = await (await member.request.get(base + "/moderation")).text();
+  assert.match(privateDashboard, /This review is now private/);
+  assert.doesNotMatch(privateDashboard, /Private edit after report/);
+  await client.query(`UPDATE "Review" SET content='Review to restore',rating=4 WHERE id=$1`, [review.id]);
+  await client.query('UPDATE "ProfileVisibility" SET "reviewsPublic"=true WHERE "profileId"=$1', [author.id]);
   await member.reload();
   await click(member, "Hide review");
   const moderated = member.locator("#moderated-reviews article").filter({ hasText: "Review to restore" });

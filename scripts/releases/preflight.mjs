@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import { localClient } from "../migrate/v4/rehearsal.mjs";
 import { checkHistory } from "../migrate/v4/full.mjs";
+import { resolveProviderCredential } from "../../src/lib/provider-credentials.mjs";
 
 const env = process.env;
 const [mode, ref, origin] = process.argv.slice(2);
@@ -102,14 +103,10 @@ try {
     check(!state.outstanding && !state.stalled && !state.overdue, "Investigate delivery, unlock or provider backlog.");
     const { rows } = await client.query('SELECT kind, "credentialEnv", "dailyRequestsPerTranslator", "dailyCharacters" FROM public."TranslationProvider" WHERE enabled');
     for (const provider of rows) {
-      const key = provider.credentialEnv;
       check(provider.dailyRequestsPerTranslator >= 1 && provider.dailyRequestsPerTranslator <= 10000 &&
         provider.dailyCharacters >= 1 && provider.dailyCharacters <= 100000000, "Invalid provider limits.");
-      if (key && provider.kind === "GRADIO")
-        check(env[key]?.startsWith("hf_"), "Check the Gradio provider credential.");
-      if (provider.kind === "GEMINI" || key)
-        check(key && /^(GEMINI_API_KEY|TRANSLATION_PROVIDER_[A-Z0-9_]{1,80})$/.test(key) && env[key],
-          "Check credentials for an enabled " + provider.kind + " provider.");
+      const { error } = resolveProviderCredential(provider.kind, provider.credentialEnv, env);
+      if (error) issues.push(provider.kind + ": " + error);
     }
     await client.query("ROLLBACK");
   }

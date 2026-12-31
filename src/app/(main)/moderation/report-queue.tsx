@@ -54,6 +54,7 @@ export function ReportQueue({ reports }: { reports: OpenCommunityReport[] }) {
       </header>
       {report.details && <p className="text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">Reporter note: {report.details}</p>}
       {report.content && <blockquote className="whitespace-pre-wrap border-l-2 border-[#DDD5CA] pl-3 text-sm leading-6 dark:border-[#3A3845]">{report.content}</blockquote>}
+      {report.target === "REVIEW" && report.url && report.rating === null && <p className="text-sm">This review is now private.</p>}
       {report.rating !== null && <p className="text-sm">Rating: {report.rating} / 5{report.ratingRemoved && " (removed)"}</p>}
       {report.hidden && <p className="text-xs font-semibold text-[#8A5A17] dark:text-[#F3C77B]">Already hidden</p>}
       <div className="flex flex-wrap gap-2">

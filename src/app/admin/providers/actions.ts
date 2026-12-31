@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { translationProvider } from "@/lib/db/schema";
 import { validateProviderEndpoint } from "@/lib/db/translation";
 import { TeamError } from "@/lib/db/team";
+import { credentialSettingError } from "@/lib/provider-credentials.mjs";
 
 const kinds = ["GEMINI", "GRADIO", "OPENAI_COMPATIBLE", "CUSTOM"] as const;
 const formSchema = z.object({
@@ -28,6 +29,8 @@ export async function saveProvider(_: unknown, form: FormData) {
   const parsed = formSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Check provider fields and usage limits." };
   const values = parsed.data;
+  const credentialError = credentialSettingError(values.kind, values.credentialEnv);
+  if (credentialError) return { error: credentialError };
   try {
     if (values.kind === "GRADIO") {
       if (values.endpoint.startsWith("https://")) await validateProviderEndpoint(values.endpoint);
@@ -37,13 +40,6 @@ export async function saveProvider(_: unknown, form: FormData) {
       await validateProviderEndpoint(values.endpoint ||
         (values.kind === "OPENAI_COMPATIBLE" ? "https://api.openai.com/v1/chat/completions" : ""));
     }
-    if (values.credentialEnv && values.credentialEnv !== "GEMINI_API_KEY" &&
-        !/^TRANSLATION_PROVIDER_[A-Z0-9_]{1,80}$/.test(values.credentialEnv))
-      throw new TeamError("Credential setting must be GEMINI_API_KEY or TRANSLATION_PROVIDER_*.");
-    if (values.kind === "GEMINI" && values.credentialEnv !== "GEMINI_API_KEY")
-      throw new TeamError("Gemini requires GEMINI_API_KEY.");
-    if (values.kind === "GRADIO" && values.credentialEnv === "GEMINI_API_KEY")
-      throw new TeamError("Gradio private Spaces use a TRANSLATION_PROVIDER_* Hugging Face token.");
     if (values.kind === "CUSTOM" && !values.endpoint)
       throw new TeamError("A custom provider needs an approved HTTPS endpoint.");
     if ((values.kind === "OPENAI_COMPATIBLE" || values.kind === "CUSTOM") && !values.model)

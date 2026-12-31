@@ -3,6 +3,29 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { localClient } from "../migrate/v4/rehearsal.mjs";
 import { getSafeRedirectPath } from "../../src/lib/auth/redirect.ts";
+import { credentialSettingError, resolveProviderCredential } from "../../src/lib/provider-credentials.mjs";
+
+test("provider settings and stored rows cannot route Gemini credentials to other adapters", () => {
+  const unreadable = new Proxy({}, { get() { assert.fail("Invalid setting looked up a secret"); } });
+  for (const kind of ["CUSTOM", "OPENAI_COMPATIBLE", "GRADIO"]) {
+    for (const name of ["GEMINI_API_KEY", "DIRECT_URL", "TRANSLATION_PROVIDER_"]) {
+      assert.ok(credentialSettingError(kind, name));
+      const result = resolveProviderCredential(kind, name, unreadable);
+      assert.ok(result.error);
+      assert.equal(result.secret, undefined);
+    }
+    assert.deepEqual(resolveProviderCredential(kind, null, unreadable), { error: null, secret: undefined });
+  }
+  const env = { GEMINI_API_KEY: "gemini", TRANSLATION_PROVIDER_CHAT: "chat", TRANSLATION_PROVIDER_SPACE: "hf_test" };
+  assert.equal(resolveProviderCredential("GEMINI", "GEMINI_API_KEY", env).secret, "gemini");
+  assert.ok(resolveProviderCredential("GEMINI", "TRANSLATION_PROVIDER_CHAT", unreadable).error);
+  assert.ok(resolveProviderCredential("GEMINI", null, unreadable).error);
+  for (const kind of ["CUSTOM", "OPENAI_COMPATIBLE"]) {
+    assert.equal(resolveProviderCredential(kind, "TRANSLATION_PROVIDER_CHAT", env).secret, "chat");
+  }
+  assert.ok(resolveProviderCredential("GRADIO", "TRANSLATION_PROVIDER_CHAT", env).error);
+  assert.equal(resolveProviderCredential("GRADIO", "TRANSLATION_PROVIDER_SPACE", env).secret, "hf_test");
+});
 
 test("callback redirects keep local paths and reject origin changes and loops", () => {
   for (const path of ["/contribute/17/86", "/user-profile", "/auth/reset-password"]) {
@@ -103,7 +126,7 @@ test("team grants and draft access", async t => {
   await accept(edit);
   const target = { novelId: a, chapterId: ca };
   const snapshot = row => ({ revisionId: row.id, version: row.version });
-  const draft = markdown => ({ title: "Private title", markdown, sourceRef: "private-reference" });
+  const draft = markdown => ({ title: "Private title", markdown, sourceText: "", sourceRef: "private-reference" });
   const view = (actor, id = ca, novel = a) => revisions.revisionWorkspace(actor, id, novel);
   const initial = snapshot((await view(member)).history[0]);
   const save = (actor, expected, text, submit = false) =>
@@ -115,7 +138,6 @@ test("team grants and draft access", async t => {
   const release = (actor, row) => releaseRevision(actor, target, snapshot(row));
   const read = async () => (await sql('SELECT c.*, r.markdown, r.html FROM "Chapter" c JOIN "RichText" r ON r.id=c."richTextId" WHERE c.id=$1', [ca]))[0];
   const future = await addChapter(a, 2);
-  const futureKey = snapshot((await view(member, future)).history[0]);
 
   await t.test("translator A and editor B can only see eligible work", async () => {
     assert.equal((await view(member, future)).history[0].markdown, "original");
@@ -141,6 +163,18 @@ test("team grants and draft access", async t => {
     await revisions.reviewRevision(member, bookB, snapshot(resubmitted), true, "");
     assert.equal(await hasWorkspace(member, "admin"), false);
     assert.equal(await hasWorkspace(member, "moderator"), false);
+  });
+
+  await t.test("source-only revisions can be saved but cannot enter review", async () => {
+    const futureTarget = { novelId: a, chapterId: future };
+    const current = snapshot((await view(member, future)).history[0]);
+    const sourceOnly = { ...draft(""), sourceText: "Corrected source" };
+    const saved = await revisions.saveRevision(member, futureTarget, current, sourceOnly, false);
+    assert.equal(saved.state, "DRAFT");
+    assert.equal(saved.sourceText, sourceOnly.sourceText);
+    assert.equal(saved.markdown, "");
+    await assert.rejects(revisions.saveRevision(member, futureTarget, snapshot(saved), sourceOnly, true), /translation before requesting review/);
+    await assert.rejects(revisions.saveRevision(member, futureTarget, snapshot(saved), draft("  "), false), /source text or a translation/);
   });
 
   await t.test("stale writers see the saved copy and approvals are pinned to the selected version", async () => {
@@ -208,6 +242,7 @@ test("team grants and draft access", async t => {
   });
 
   await t.test("revocation denies an already opened editor", async () => {
+    const futureKey = snapshot((await view(member, future)).history[0]);
     await assert.rejects(team.revokeInvite(other, grant), team.TeamError);
     await team.revokeInvite(admin, grant);
     await assert.rejects(revisions.saveRevision(member, {novelId:a,chapterId:future}, futureKey, draft("stale tab"), false), team.TeamError);
