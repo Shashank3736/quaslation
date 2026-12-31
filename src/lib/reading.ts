@@ -48,8 +48,11 @@ export const mutation = z.discriminatedUnion("kind", [
 export type Mutation = z.infer<typeof mutation>;
 
 export function isEarlier(saved: Entry | undefined, serial: number, point: Position) {
-  return !!saved && (saved.serial > serial || (saved.chapterId === point.chapterId &&
-    saved.revisionId === point.revisionId && saved.paragraph > point.paragraph));
+  if (!saved) return false;
+  if (saved.serial > serial) return true;
+  if (saved.chapterId !== point.chapterId || saved.revisionId !== point.revisionId) return false;
+  return saved.paragraph > point.paragraph ||
+    (saved.paragraph === point.paragraph && saved.percent > point.percent);
 }
 
 // Repeated passages are safe only within the same immutable revision.

@@ -1,8 +1,8 @@
 import "server-only";
 
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or } from "drizzle-orm";
 import { db } from ".";
-import { chapter, communityReport, comment, moderationAction, novel, review } from "./schema";
+import { chapter, communityReport, comment, moderationAction, novel, profileVisibility, review } from "./schema";
 
 export type OpenCommunityReport = {
   id: number; target: "COMMENT" | "REVIEW"; targetId: number; reason: string; details: string | null;
@@ -38,6 +38,26 @@ export async function openCommunityReports(): Promise<OpenCommunityReport[]> {
     return { ...row, content: target?.content ?? null, rating: target?.rating ?? null, ratingRemoved: target?.ratingRemoved ?? false,
       novelTitle: target?.title ?? null, url: target ? `/novels/${target.slug}` : null, hidden: target?.hidden ?? true };
   });
+}
+
+// Restoration must remain available after reports close or age out of the history.
+export async function moderatedReviews(beforeId?: number) {
+  const pageSize = 20;
+  const rows = await db.select({
+    id: review.id, title: novel.title, hidden: review.isHidden, ratingRemoved: review.ratingRemoved,
+    content: review.content, rating: review.rating, shared: profileVisibility.reviewsPublic,
+  }).from(review)
+    .innerJoin(novel, eq(novel.id, review.novelId))
+    .leftJoin(profileVisibility, eq(profileVisibility.profileId, review.profileId))
+    .where(and(or(eq(review.isHidden, true), eq(review.ratingRemoved, true)),
+      beforeId ? lt(review.id, beforeId) : undefined))
+    .orderBy(desc(review.id)).limit(pageSize + 1);
+  return {
+    items: rows.slice(0, pageSize).map(({ shared, content, rating, ...item }) => ({
+      ...item, content: shared ? content : null, rating: shared ? rating : null,
+    })),
+    next: rows.length > pageSize ? rows[pageSize - 1].id : null,
+  };
 }
 
 export async function recentModerationActions() {

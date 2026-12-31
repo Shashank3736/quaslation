@@ -17,6 +17,7 @@ export const readerChapterSchema = z.object({
   title: z.string(),
   volumeNumber: z.number(),
   publishedAt: z.string().nullable(),
+  publicAt: z.string().nullable(),
   html: z.string().nullable(),
   preview: z.string().nullable(),
   previous: readerChapterLinkSchema.nullable(),

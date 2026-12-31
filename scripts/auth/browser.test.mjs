@@ -99,11 +99,14 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   const click = (page, name) => page.getByRole("button", { name, exact: true }).click();
   await admin.goto(base + `/admin/chapters/${book.id}/create`);
   await admin.fill('[name=title]', "Test chapter");
-  await admin.fill('[name=content]', "Starting text");
+  // Leave the translation untouched. A source-only draft must be editable later.
+  await admin.fill('[name=sourceText]', "Starting text");
   await admin.fill('[name=sourceRef]', "Private manuscript");
   await admin.fill('[name=volume]', "1");
   await click(admin, "Create draft");
   await admin.waitForURL("**/admin/chapters/edit/*");
+  assert.equal(await admin.locator("textarea[name=sourceText]").inputValue(), "Starting text");
+  assert.equal(await admin.locator("textarea[name=markdown]").inputValue(), "");
   const adminEdit = admin.url();
   const chapterId = Number(adminEdit.split("/").at(-1));
   await admin.goto(base + "/admin/team");
@@ -154,6 +157,7 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   await click(admin, "Replace r1 with r2");
   const guest = await browser.newPage();
   guest.setDefaultTimeout(12000);
+  assert.equal((await guest.request.get(base + "/api/users/unknown")).status(), 404);
   await guest.route("**/*", route => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname)
     ? route.continue() : route.abort());
   const path = new URL(publicUrl).pathname;
@@ -203,9 +207,15 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   await admin.getByText("Live · r2", { exact: true }).waitFor();
   await readerPage.goto(publicUrl);
   await readerPage.locator("article").getByText("Second revision").first().waitFor();
+  const { rows: [release] } = await client.query(
+    'SELECT "releasedAt", "publicAt" FROM "ChapterRelease" WHERE "chapterId"=$1', [chapterId]);
+  assert.equal(await readerPage.locator("[data-reader-chapter] time").first().getAttribute("datetime"),
+    release.releasedAt.toISOString());
   assert.doesNotMatch(await readerPage.content(), /Private manuscript/);
   await guest.goto(publicUrl);
   await guest.getByRole("heading", { name: "Early access" }).waitFor();
+  assert.equal(await guest.locator("time").filter({ hasText: "Public unlock" }).getAttribute("datetime"),
+    release.publicAt.toISOString());
   assert.doesNotMatch(await guest.content(), /Second revision|Saved once|Private manuscript/);
   await guest.goto(base + "/home");
   await guest.getByRole("tab", { name: "Early access" }).click();
@@ -277,8 +287,11 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
     await member.waitForURL(base + "/");
   }
 
+  const { rows: [author] } = await client.query(`UPDATE "Profile" SET username=NULL,
+    "firstName"='PrivateFirst', "lastName"='PrivateLast', "imageUrl"='https://example.invalid/private-avatar'
+    WHERE email=$1 RETURNING id`, [staff]);
   await client.query(`INSERT INTO "Comment" ("novelId","userId",content)
-    SELECT 17, id, 'Moderation sample' FROM "Profile" WHERE email=$1`, [reader]);
+    VALUES (17, $1, 'Moderation sample')`, [author.id]);
   await admin.getByLabel("Reader email").fill(reader);
   await admin.locator('select[name="role"]').selectOption("MODERATOR");
   await admin.getByRole("button", { name: "Create invitation" }).click();
@@ -287,8 +300,31 @@ test("accounts, team access, draft conflicts, revision selection, live correctio
   await member.getByRole("button", { name: "Accept invitation" }).click();
   await member.getByRole("link", { name: "Moderation" }).click();
   const discussion = member.getByRole("row").filter({ hasText: "Moderation sample" });
+  await discussion.getByText("Reader", { exact: true }).waitFor();
+  const dashboard = await (await member.request.get(base + "/moderation")).text();
+  assert.match(dashboard, /Moderation sample/);
+  assert.doesNotMatch(dashboard, /PrivateFirst|PrivateLast|private-avatar/);
+  assert.ok(!dashboard.includes(author.id));
   await discussion.getByRole("button", { name: "Hide", exact: true }).click();
   await discussion.getByRole("button", { name: "Unhide", exact: true }).click();
   await discussion.getByRole("button", { name: "Hide", exact: true }).waitFor();
   assert.equal(await discussion.getByRole("button", { name: "Delete" }).count(), 0);
+
+  // Closing the only report must leave both moderation decisions reversible.
+  await client.query(`INSERT INTO "ProfileVisibility" ("profileId","profilePublic","reviewsPublic")
+    VALUES ($1,true,true) ON CONFLICT ("profileId") DO UPDATE SET "profilePublic"=true,"reviewsPublic"=true`, [author.id]);
+  const { rows: [review] } = await client.query(`INSERT INTO "Review" ("novelId","profileId",content,rating,"ratingRemoved")
+    VALUES ($1,$2,'Review to restore',4,true) RETURNING id`, [book.id, author.id]);
+  await client.query(`INSERT INTO "CommunityReport" (target,"targetId","reporterId",reason)
+    SELECT 'REVIEW',$1,id,'SPAM' FROM "Profile" WHERE email=$2`, [review.id, reader]);
+  await member.reload();
+  await click(member, "Hide review");
+  const moderated = member.locator("#moderated-reviews article").filter({ hasText: "Review to restore" });
+  await click(moderated, "Restore review");
+  await moderated.getByRole("button", { name: "Restore review" }).waitFor({ state: "hidden" });
+  await click(moderated, "Restore rating");
+  await moderated.waitFor({ state: "detached" });
+  const { rows: [restored] } = await client.query(`SELECT r."isHidden", r."ratingRemoved", c.state
+    FROM "Review" r JOIN "CommunityReport" c ON c.target='REVIEW' AND c."targetId"=r.id WHERE r.id=$1`, [review.id]);
+  assert.deepEqual(restored, { isHidden: false, ratingRemoved: false, state: "RESOLVED" });
 });

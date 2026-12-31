@@ -218,6 +218,7 @@ export async function getChapterBySlug(slug: string, novelSlug: string, member =
     number: chapter.number,
     title: chapter.title,
     premium: gated,
+    releasedAt: chapterRelease.releasedAt,
     publicAt: chapterRelease.publicAt,
     content: member ? richText.html : sql<string | null>`case when not ${gated} then ${richText.html} end`,
     textContent: listText,

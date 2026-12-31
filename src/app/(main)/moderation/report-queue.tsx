@@ -8,6 +8,24 @@ import { Card } from "@/components/ui/card";
 import { moderateCommunityContent, resolveCommunityReport } from "@/lib/actions/community";
 import type { OpenCommunityReport } from "@/lib/db/community";
 
+export function RestoreReview({ id, hidden, ratingRemoved }: { id: number; hidden: boolean; ratingRemoved: boolean }) {
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  function restore(kind: "RESTORE" | "RESTORE_RATING") {
+    startTransition(async () => {
+      const result = await moderateCommunityContent({
+        target: "REVIEW", targetId: id, kind, reason: "Reconsidered in the moderated reviews list.",
+      });
+      setError(result.success ? "" : result.error);
+    });
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    {hidden && <Button size="sm" variant="outline" disabled={pending} onClick={() => restore("RESTORE")}>Restore review</Button>}
+    {ratingRemoved && <Button size="sm" variant="outline" disabled={pending} onClick={() => restore("RESTORE_RATING")}>Restore rating</Button>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 export function ReportQueue({ reports }: { reports: OpenCommunityReport[] }) {
   const [reason, setReason] = useState("Reviewed by moderator.");
   const [status, setStatus] = useState("");

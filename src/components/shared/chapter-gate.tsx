@@ -23,9 +23,9 @@ export function ChapterGate({ chapter, novelSlug }: { chapter: ReaderChapter; no
             <span className="tabular-nums">
               {volumeLabel ? `${volumeLabel} · ` : ""}Chapter {chapter.number}
             </span>
-            {chapter.publishedAt && (
-              <time dateTime={chapter.publishedAt} className="font-medium normal-case tracking-normal text-current/55">
-                Public unlock {formatPublicDate(chapter.publishedAt)}
+            {chapter.publicAt && (
+              <time dateTime={chapter.publicAt} className="font-medium normal-case tracking-normal text-current/55">
+                Public unlock {formatPublicDate(chapter.publicAt)}
               </time>
             )}
           </div>
@@ -50,8 +50,8 @@ export function ChapterGate({ chapter, novelSlug }: { chapter: ReaderChapter; no
             </h2>
             <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
               Sign in for free to read now.
-              {chapter.publishedAt && (
-                <> Public access starts <time dateTime={chapter.publishedAt} className="tabular-nums">{formatPublicDate(chapter.publishedAt)}</time>.</>
+              {chapter.publicAt && (
+                <> Public access starts <time dateTime={chapter.publicAt} className="tabular-nums">{formatPublicDate(chapter.publicAt)}</time>.</>
               )}
             </p>
             <Button variant="editorial" asChild className="mt-5 gap-2">

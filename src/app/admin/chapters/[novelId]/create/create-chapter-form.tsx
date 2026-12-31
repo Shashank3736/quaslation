@@ -29,14 +29,18 @@ export const createChapterFormSchema = z.object({
   serial: z.coerce.number<number>(),
   number: z.coerce.number<number>(),
   volume: z.coerce.number<number>(),
-  content: z.string().max(200000)
-}).refine(values => values.content.trim() || values.sourceText.trim(), "Enter source text or a translation.")
+  content: z.string().max(200000).default("")
+}).refine(values => values.content.trim() || values.sourceText.trim(), {
+  message: "Enter source text or a translation.", path: ["content"],
+})
 
 export const CreateChapterForm = ({ previousChapter, novelId }:{ previousChapter: Awaited<ReturnType<typeof getLatestChapter>>, novelId: number }) => {
   const router = useRouter();
   const form = useForm<z.input<typeof createChapterFormSchema>, unknown, z.infer<typeof createChapterFormSchema>>({
     resolver: zodResolver(createChapterFormSchema),
     defaultValues: {
+      sourceText: "",
+      content: "",
       serial: previousChapter ? previousChapter.serial+1:1,
       number: previousChapter ? previousChapter.number+1:1,
       volume: previousChapter?.volume

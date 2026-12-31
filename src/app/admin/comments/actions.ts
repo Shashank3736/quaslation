@@ -3,10 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { eq, desc } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { SITE_LOGO } from "@/lib/brand.mjs";
+import { publicAuthors } from "@/lib/public-profile";
 import {
   comment as commentTable,
-  profile as profileTable,
   novel as novelTable,
   moderationAction,
 } from "@/lib/db/schema";
@@ -29,8 +28,14 @@ export async function getAllCommentsAdmin(): Promise<AdminComment[]> {
 
     const commentsWithData = await db
       .select({
-        comment: commentTable,
-        profile: profileTable,
+        authorId: commentTable.userId,
+        comment: {
+          id: commentTable.id,
+          content: commentTable.content,
+          createdAt: commentTable.createdAt,
+          isHidden: commentTable.isHidden,
+          isEdited: commentTable.isEdited,
+        },
         novel: {
           id: novelTable.id,
           slug: novelTable.slug,
@@ -38,25 +43,18 @@ export async function getAllCommentsAdmin(): Promise<AdminComment[]> {
         },
       })
       .from(commentTable)
-      .leftJoin(profileTable, eq(commentTable.userId, profileTable.id))
       .leftJoin(novelTable, eq(commentTable.novelId, novelTable.id))
       .orderBy(desc(commentTable.createdAt));
 
-    return commentsWithData.map((row) => ({
-      ...row.comment,
-      user: {
-        id: row.comment.userId,
-        username: row.profile?.username ?? null,
-        firstName: row.profile?.firstName ?? null,
-        lastName: row.profile?.lastName ?? null,
-        imageUrl: row.profile?.imageUrl || SITE_LOGO,
-      },
-      novel: row.novel || {
-        id: 0,
-        slug: "deleted-novel",
-        title: "Deleted Novel",
-      },
-    }));
+    const authors = await publicAuthors(commentsWithData.map(row => row.authorId));
+    return commentsWithData.map(({ comment, authorId, novel }) => {
+      const author = authors.get(authorId);
+      return {
+        ...comment,
+        user: { displayName: author?.displayName ?? "Reader", avatarUrl: author?.avatarUrl ?? null },
+        novel: novel ?? { id: 0, slug: "deleted-novel", title: "Deleted Novel" },
+      };
+    });
   } catch (error) {
     console.error("Error fetching admin comments:", error);
     return [];

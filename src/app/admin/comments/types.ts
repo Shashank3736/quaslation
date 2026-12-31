@@ -7,11 +7,8 @@
  * User information associated with a comment, sourced from public profiles.
  */
 export interface CommentUser {
-  id: string;
-  username: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  imageUrl: string;
+  displayName: string;
+  avatarUrl: string | null;
 }
 
 /**
@@ -32,11 +29,8 @@ export interface AdminComment {
   id: number;
   content: string;
   createdAt: Date;
-  updatedAt: Date;
   isHidden: boolean;
   isEdited: boolean;
-  novelId: number;
-  userId: string;
   user: CommentUser;
   novel: CommentNovel;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import { profile, profileVisibility } from "@/lib/db/schema";
 
@@ -66,7 +67,10 @@ export async function publicAuthors(userIds: string[]) {
   return result;
 }
 
+const publicIdSchema = z.uuid();
+
 export async function publicProfile(publicId: string): Promise<PublicProfileRecord | null> {
+  if (!publicIdSchema.safeParse(publicId).success) return null;
   const [row] = await db.select({
     id: profile.id,
     publicId: profileVisibility.publicId,

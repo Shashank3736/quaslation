@@ -22,12 +22,6 @@ export function CommentRow({ comment, canDelete }: CommentRowProps) {
   // Truncate comment content to 100 characters
   const truncatedContent = truncateText(comment.content, 100);
 
-  // Format user display name
-  const userDisplayName = comment.user.username || 
-    (comment.user.firstName && comment.user.lastName 
-      ? `${comment.user.firstName} ${comment.user.lastName}` 
-      : comment.user.firstName || comment.user.lastName || "Unknown User");
-
   // Handle visibility toggle
   const handleToggleVisibility = async () => {
     setIsTogglingVisibility(true);
@@ -72,13 +66,15 @@ export function CommentRow({ comment, canDelete }: CommentRowProps) {
         <TableCell>
           <div className="flex items-center gap-2">
             <Image
-              src={comment.user.imageUrl}
-              alt={userDisplayName}
+              src={comment.user.avatarUrl ?? SITE_LOGO}
+              unoptimized
+              referrerPolicy="no-referrer"
+              alt=""
               width={32}
               height={32}
-              className={comment.user.imageUrl === SITE_LOGO ? undefined : "rounded-full border border-[#E4DDD3] dark:border-[#302E3A]"}
+              className={comment.user.avatarUrl ? "rounded-full border border-[#E4DDD3] dark:border-[#302E3A]" : undefined}
             />
-            <span className="text-sm font-medium">{userDisplayName}</span>
+            <span className="text-sm font-medium">{comment.user.displayName}</span>
           </div>
         </TableCell>
 

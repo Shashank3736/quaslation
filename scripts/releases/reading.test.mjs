@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { passages } from "../../src/lib/passages.ts";
-import { defaults, resolvePassage } from "../../src/lib/reading.ts";
+import { defaults, isEarlier, resolvePassage } from "../../src/lib/reading.ts";
 import { localClient } from "../migrate/v4/rehearsal.mjs";
 
 test("unchanged text survives layout and preceding edits, ambiguous or deleted text starts over", () => {
@@ -15,6 +15,16 @@ test("unchanged text survives layout and preceding edits, ambiguous or deleted t
   const repeated = passages("<p>The same passage.</p><p>The same passage.</p>");
   assert.equal(resolvePassage(repeated.anchors, point, 2), -1);
   assert.equal(resolvePassage(revised.anchors, { ...point, anchor: repeated.anchors[1] }, 3), -1);
+});
+
+test("restoring the first line of a completed paragraph counts as rereading", () => {
+  const saved = { chapterId: 7, serial: 2, revisionId: 4, paragraph: 0, percent: 100 };
+  const restored = { ...saved, percent: 0 };
+  assert.equal(isEarlier(saved, 2, restored), true);
+  assert.equal(isEarlier(saved, 2, saved), false);
+  assert.equal(isEarlier(restored, 2, saved), false);
+  assert.equal(isEarlier(saved, 2, { ...restored, revisionId: 5 }), false);
+  assert.equal(isEarlier(saved, 2, { ...restored, paragraph: 1 }), false);
 });
 
 test("private library, imports, stale devices, revisions and rereading", async t => {
@@ -48,6 +58,11 @@ test("private library, imports, stale devices, revisions and rereading", async t
   assert.equal(await save(later, 2, "replaceImport"), "saved");
   const simultaneous = await Promise.all([save(later, 3), save(later, 3)]);
   assert.deepEqual(simultaneous.sort(), ["conflict", "saved"]);
+  assert.equal(await save({ ...later, percent: 100 }, 4), "saved");
+  assert.equal(await save({ ...later, percent: 0 }, 5), "reread");
+  assert.equal((await readAccount(owner)).entries[0].percent, 100);
+  assert.equal(await save(later, 5, "replace"), "saved");
+  assert.equal((await readAccount(owner)).entries[0].percent, later.percent);
   const settings = { kind: "settings", settings: { ...defaults, size: 30 }, version: 0 };
   assert.equal(await updateReader(owner, settings), "saved");
   assert.equal(await updateReader(owner, settings), "conflict");

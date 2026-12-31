@@ -11,7 +11,7 @@ import { chapter, chapterRevision, richText, volume } from "@/lib/db/schema";
 import { slugify } from "@/lib/utils";
 
 const fields = z.object({
-  title: z.string().trim().min(1).max(500), content: z.string().max(200000),
+  title: z.string().trim().min(1).max(500), content: z.string().max(200000).default(""),
   sourceText: z.string().max(200000).default(""),
   serial: z.number().int(), number: z.number(), volume: z.number(),
   sourceRef: z.string().trim().max(2000).optional(),
