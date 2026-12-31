@@ -115,22 +115,23 @@ export class KakuyomuFetcher {
   async fetchNovel(url: string): Promise<NovelData> {
     const response = await fetch(url);
     const html = await response.text();
-    const $ = cheerio.load(html);
+    const root = parse(html);
     
     return {
-      title: $('.novel-title').text().trim(),
-      description: $('.novel-description').text().trim(),
-      author: $('.author-name').text().trim(),
-      chapters: await this.fetchChapters($),
+      title: root.querySelector('.novel-title')?.textContent.trim() || '',
+      description: root.querySelector('.novel-description')?.textContent.trim() || '',
+      author: root.querySelector('.author-name')?.textContent.trim() || '',
+      chapters: await this.fetchChapters(root),
     };
   }
   
-  private async fetchChapters($: CheerioAPI): Promise<ChapterData[]> {
-    const chapterLinks = $('.chapter-link').toArray();
+  private async fetchChapters(root: HTMLElement): Promise<ChapterData[]> {
+    const chapterLinks = root.querySelectorAll('.chapter-link');
     const chapters: ChapterData[] = [];
     
     for (const link of chapterLinks) {
-      const chapterUrl = $(link).attr('href');
+      const chapterUrl = link.getAttribute('href');
+      if (!chapterUrl) continue;
       const chapterData = await this.fetchChapter(chapterUrl);
       chapters.push(chapterData);
     }
@@ -141,12 +142,12 @@ export class KakuyomuFetcher {
   private async fetchChapter(url: string): Promise<ChapterData> {
     const response = await fetch(url);
     const html = await response.text();
-    const $ = cheerio.load(html);
+    const root = parse(html);
     
     return {
-      title: $('.chapter-title').text().trim(),
-      content: $('.chapter-content').html(),
-      publishedAt: $('.publish-date').text().trim(),
+      title: root.querySelector('.chapter-title')?.textContent.trim() || '',
+      content: root.querySelector('.chapter-content')?.innerHTML || '',
+      publishedAt: root.querySelector('.publish-date')?.textContent.trim() || '',
       url,
     };
   }
@@ -282,18 +283,18 @@ export class ContentProcessor {
   }
   
   private cleanHtml(html: string): string {
-    const $ = cheerio.load(html);
+    const root = parse(html);
     
     // Remove unwanted elements
-    $('script, style, .ads, .navigation').remove();
+    root.querySelectorAll('script, style, .ads, .navigation').forEach((el) => el.remove());
     
     // Clean up formatting
-    $('p').each((_, el) => {
-      const text = $(el).text().trim();
-      if (!text) $(el).remove();
+    root.querySelectorAll('p').forEach((el) => {
+      const text = el.textContent.trim();
+      if (!text) el.remove();
     });
     
-    return $.html();
+    return root.innerHTML;
   }
 }
 ```

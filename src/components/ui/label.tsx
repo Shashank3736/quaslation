@@ -7,7 +7,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const labelVariants = cva(
-  "text-sm font-bold uppercase leading-none tracking-wide peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+  "font-[family-name:var(--font-manrope)] text-xs font-semibold leading-5 text-[#1D1A24] peer-disabled:cursor-not-allowed peer-disabled:opacity-70 dark:text-[#F3EFE7]"
 )
 
 const Label = React.forwardRef<

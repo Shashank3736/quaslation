@@ -1,33 +1,26 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
-import { db } from "@/lib/db";
-import { user as userTable } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { profile as profileTable } from "@/lib/db/schema";
+import { getCurrentUser } from "@/lib/auth/server";
 
 /**
- * Get the current user's role
- * Returns null if not authenticated
+ * Get the current user's role.
+ * Returns null if unauthenticated or if no profile exists yet.
  */
 export async function getUserRole(): Promise<string | null> {
   try {
-    const { userId } = await auth();
-    
-    if (!userId) {
-      return null;
-    }
+    const user = await getCurrentUser();
+    if (!user) return null;
 
     const currentUser = await db
-      .select()
-      .from(userTable)
-      .where(eq(userTable.clerkId, userId))
+      .select({ role: profileTable.role })
+      .from(profileTable)
+      .where(eq(profileTable.id, user.id))
       .limit(1);
 
-    if (currentUser.length === 0) {
-      return null;
-    }
-
-    return currentUser[0].role;
+    return currentUser[0]?.role ?? "MEMBER";
   } catch (error) {
     console.error("Error fetching user role:", error);
     return null;

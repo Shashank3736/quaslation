@@ -221,7 +221,7 @@ jobs:
     
     strategy:
       matrix:
-        node-version: [20.x]
+        node-version: [26.x]
     
     steps:
       - name: Checkout

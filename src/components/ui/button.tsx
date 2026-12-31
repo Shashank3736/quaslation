@@ -4,24 +4,36 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+const primaryStyle =
+  "border border-[#3F52CE] bg-[#3F52CE] text-white shadow-none hover:border-[#3344B4] hover:bg-[#3344B4] dark:border-[#93A5FF] dark:bg-[#93A5FF] dark:text-[#111322] dark:hover:border-[#A9B8FF] dark:hover:bg-[#A9B8FF]"
+const outlineStyle =
+  "border border-[#D8D0C4] bg-white/80 text-[#1D1A24] shadow-none hover:border-[#3F52CE] hover:bg-[#F5F1EB] dark:border-[#363442] dark:bg-[#1A1921] dark:text-[#F3EFE7] dark:hover:border-[#93A5FF] dark:hover:bg-[#22212B]"
+const ghostStyle =
+  "border border-transparent bg-transparent text-[#655F6D] shadow-none hover:bg-[#F3EFE9] hover:text-[#1D1A24] dark:text-[#AAA5B7] dark:hover:bg-[#24232E] dark:hover:text-[#F3EFE7]"
+const destructiveStyle =
+  "border border-[#B24A3B] bg-[#B24A3B] text-white shadow-none hover:border-[#943A2F] hover:bg-[#943A2F] dark:border-[#FFB4A9] dark:bg-[#FFB4A9] dark:text-[#370B07] dark:hover:border-[#FFC7BF] dark:hover:bg-[#FFC7BF]"
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-bold border-brutal-mobile border md:border-brutal border-black dark:border-white transition-all focus-visible:outline-none focus-visible:ring-brutal focus-visible:ring-offset-2 focus-visible:ring-black dark:focus-visible:ring-white disabled:pointer-events-none disabled:opacity-50 brutal-touch-target",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-[4px] font-[family-name:var(--font-manrope)] text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3F52CE] disabled:pointer-events-none disabled:opacity-50 dark:focus-visible:outline-[#93A5FF]",
   {
     variants: {
       variant: {
-        default: "bg-brutal-yellow text-black shadow-brutal-mobile dark:shadow-brutal-mobile-dark md:shadow-brutal md:dark:shadow-brutal-dark hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-sm hover:dark:shadow-brutal-sm-dark md:hover:shadow-brutal-lg md:hover:dark:shadow-brutal-lg-dark active:translate-x-0 active:translate-y-0 active:shadow-brutal-mobile active:dark:shadow-brutal-mobile-dark",
-        primary: "bg-brutal-pink text-white shadow-brutal-mobile-pink md:shadow-brutal-pink hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#FF6B9D] md:hover:shadow-[6px_6px_0px_0px_#FF6B9D] active:translate-x-0 active:translate-y-0 active:shadow-[2px_2px_0px_0px_#FF6B9D]",
-        secondary: "bg-brutal-cyan text-black shadow-brutal-mobile-cyan md:shadow-brutal-cyan hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0px_0px_#6BCF7F] md:hover:shadow-[6px_6px_0px_0px_#6BCF7F] active:translate-x-0 active:translate-y-0 active:shadow-[2px_2px_0px_0px_#6BCF7F]",
-        destructive: "bg-red-500 text-white shadow-brutal-mobile dark:shadow-brutal-mobile-dark md:shadow-brutal md:dark:shadow-brutal-dark hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-sm hover:dark:shadow-brutal-sm-dark md:hover:shadow-brutal-lg md:hover:dark:shadow-brutal-lg-dark active:translate-x-0 active:translate-y-0 active:shadow-brutal-mobile active:dark:shadow-brutal-mobile-dark",
-        outline: "border-brutal-mobile md:border-brutal border-black dark:border-white bg-transparent text-foreground shadow-brutal-mobile dark:shadow-brutal-mobile-dark md:shadow-brutal md:dark:shadow-brutal-dark hover:bg-brutal-yellow hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-sm hover:dark:shadow-brutal-sm-dark md:hover:shadow-brutal-lg md:hover:dark:shadow-brutal-lg-dark active:translate-x-0 active:translate-y-0 active:shadow-brutal-mobile active:dark:shadow-brutal-mobile-dark",
-        ghost: "border-0 shadow-none hover:bg-brutal-yellow hover:shadow-brutal-mobile hover:dark:shadow-brutal-mobile-dark md:hover:shadow-brutal-sm md:hover:dark:shadow-brutal-sm-dark",
-        link: "border-0 shadow-none text-primary underline-offset-4 hover:underline",
+        default: primaryStyle,
+        primary: primaryStyle,
+        secondary: outlineStyle,
+        outline: outlineStyle,
+        destructive: destructiveStyle,
+        ghost: ghostStyle,
+        link: "border-0 bg-transparent p-0 text-[#3F52CE] underline-offset-4 hover:underline dark:text-[#9FB0FF]",
+        editorial: primaryStyle,
+        editorialOutline: outlineStyle,
+        editorialGhost: ghostStyle,
       },
       size: {
-        default: "h-10 px-3 py-2 md:px-4",
-        sm: "h-9 rounded-md px-2 md:px-3",
-        lg: "h-11 rounded-md px-6 md:px-8",
-        icon: "h-10 w-10 min-w-[44px] min-h-[44px]",
+        default: "h-10 px-4 py-2",
+        sm: "h-9 px-3 text-sm",
+        lg: "h-11 px-6",
+        icon: "h-10 w-10 p-0",
       },
     },
     defaultVariants: {

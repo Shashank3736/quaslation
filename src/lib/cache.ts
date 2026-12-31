@@ -1,6 +1,12 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 
+// Rotate the epoch when a restored database replaces another at the same URL.
+export const CACHE_SCOPE = JSON.stringify([
+  "v4", process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.VERCEL_ENV,
+  process.env.V4_CACHE_EPOCH, process.env.VERCEL_DEPLOYMENT_ID,
+]);
+
 /**
  * Cache configuration interface
  */
@@ -44,9 +50,14 @@ export const CACHE_TAGS = {
     update: (id: number) => `novel:update:${id}`,
     create: "novel:create",
   },
+  catalog: {
+    all: "catalog:all",
+    byNovel: (id: number) => `catalog:novel:${id}`,
+  },
   // Chapter-related tags
   chapter: {
     all: "chapter:all",
+    admin: "chapter:admin",
     byId: (id: number) => `chapter:${id}`,
     bySlug: (slug: string) => `chapter:slug:${slug}`,
     byNovel: (novelId: number) => `chapter:novel:${novelId}`,
@@ -257,6 +268,7 @@ export function createCachedQuery<TArgs extends unknown[], TResult>(
     
     // Create a unique cache key based on function name, key parts, and arguments
     const cacheKey = [
+      CACHE_SCOPE,
       queryFn.name || "anonymous",
       ...keyParts,
       ...args.map((arg) => JSON.stringify(arg)),

@@ -1,344 +1,80 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { Pencil, Trash2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { useToast } from "@/components/ui/use-toast";
-import {
-  updateComment,
-  deleteComment,
-  toggleCommentVisibility,
-} from "@/lib/actions/comments";
-import Image from "next/image";
+import { CommunityReportButton } from "@/components/shared/community-report-button";
+import { CommentForm } from "./comment-form";
+import { deleteComment, toggleCommentVisibility, updateComment, type CommentWithUser } from "@/lib/actions/comments";
+import { reactToComment } from "@/lib/actions/community";
 
-interface Comment {
-  id: number;
-  content: string;
-  createdAt: Date;
-  updatedAt: Date;
-  isHidden: boolean;
-  isEdited: boolean;
-  novelId: number;
-  userId: string;
-  user: {
-    clerkId: string;
-    username: string | null;
-    firstName: string | null;
-    lastName: string | null;
-    imageUrl: string;
-  };
-}
+const reactions = [
+  ["LIKE", "👍"], ["LOVE", "❤️"], ["LAUGH", "😂"], ["WOW", "✨"],
+] as const;
 
-interface CommentItemProps {
-  comment: Comment;
-  currentUserId?: string;
-  isAdmin: boolean;
-  novelSlug: string;
-  chapterSlug: string;
-  onUpdate: (action: "edit" | "delete" | "hide", commentId: number, updatedData?: Partial<Comment>) => void;
-}
-
-export function CommentItem({
-  comment,
-  currentUserId,
-  isAdmin,
-  novelSlug,
-  chapterSlug,
-  onUpdate,
-}: CommentItemProps) {
-  const { toast } = useToast();
-  const [isEditing, setIsEditing] = useState(false);
-  const [editContent, setEditContent] = useState(comment.content);
-  const [isLoading, setIsLoading] = useState(false);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-
-  const isOwner = currentUserId === comment.userId;
-
-  const handleEditSubmit = async () => {
-    if (!editContent.trim()) {
-      toast({
-        title: "Error",
-        description: "Comment cannot be empty",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (editContent.trim().length > 2000) {
-      toast({
-        title: "Error",
-        description: "Comment cannot exceed 2000 characters",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    const result = await updateComment({
-      commentId: comment.id,
-      content: editContent,
-      novelSlug,
-      chapterSlug,
-    });
-
-    setIsLoading(false);
-
-    if (result.success) {
-      toast({
-        title: "Success",
-        description: "Comment updated successfully",
-      });
-      setIsEditing(false);
-      onUpdate("edit", comment.id, { content: editContent, isEdited: true, updatedAt: new Date() });
-    } else {
-      toast({
-        title: "Error",
-        description: result.error || "Failed to update comment",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    setIsLoading(true);
-    const result = await deleteComment({
-      commentId: comment.id,
-      novelSlug,
-      chapterSlug,
-    });
-
-    setIsLoading(false);
-
-    if (result.success) {
-      toast({
-        title: "Success",
-        description: "Comment deleted successfully",
-      });
-      setShowDeleteDialog(false);
-      onUpdate("delete", comment.id);
-    } else {
-      toast({
-        title: "Error",
-        description: result.error || "Failed to delete comment",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const handleToggleVisibility = async () => {
-    setIsLoading(true);
-    const result = await toggleCommentVisibility({
-      commentId: comment.id,
-      novelSlug,
-      chapterSlug,
-    });
-
-    setIsLoading(false);
-
-    if (result.success) {
-      toast({
-        title: "Success",
-        description: result.isHidden
-          ? "Comment hidden successfully"
-          : "Comment unhidden successfully",
-      });
-      onUpdate("hide", comment.id, { isHidden: result.isHidden, updatedAt: new Date() });
-    } else {
-      toast({
-        title: "Error",
-        description: result.error || "Failed to toggle comment visibility",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const getUserDisplayName = () => {
-    return (
-      comment.user.username ||
-      `${comment.user.firstName || ""} ${comment.user.lastName || ""}`.trim() ||
-      "Anonymous"
-    );
-  };
-
-  return (
-    <>
-      <Card className="p-4 hover:shadow-md transition-shadow">
-        <div className="flex gap-3 sm:gap-4">
-          {/* User Avatar */}
-          <div className="flex-shrink-0">
-            <Image
-              src={comment.user.imageUrl}
-              alt={getUserDisplayName()}
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-full object-cover"
-            />
-          </div>
-
-          {/* Comment Content */}
-          <div className="flex-1 min-w-0">
-            {/* User Info and Timestamp */}
-            <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="font-semibold text-sm">
-                {getUserDisplayName()}
-              </span>
-              <time className="text-xs text-muted-foreground" dateTime={new Date(comment.createdAt).toISOString()}>
-                {formatDistanceToNow(new Date(comment.createdAt), {
-                  addSuffix: true,
-                })}
-              </time>
-              {comment.isEdited && (
-                <Badge variant="secondary" className="text-xs">
-                  Edited
-                </Badge>
-              )}
-              {comment.isHidden && isAdmin && (
-                <Badge variant="destructive" className="text-xs">
-                  Hidden
-                </Badge>
-              )}
-            </div>
-
-            {/* Comment Content or Edit Form */}
-            {isEditing ? (
-              <div className="space-y-2">
-                <Textarea
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  className="min-h-[100px]"
-                  maxLength={2000}
-                  disabled={isLoading}
-                  aria-label="Edit your comment"
-                />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
-                    {editContent.length} / 2000
-                  </span>
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setIsEditing(false);
-                        setEditContent(comment.content);
-                      }}
-                      disabled={isLoading}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={handleEditSubmit}
-                      disabled={isLoading}
-                    >
-                      {isLoading && (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      )}
-                      Save
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <>
-                <p className="text-sm whitespace-pre-wrap break-words">
-                  {comment.content}
-                </p>
-
-                {/* Action Buttons */}
-                {(isOwner || isAdmin) && (
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    {isOwner && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setIsEditing(true)}
-                          disabled={isLoading}
-                          className="hover:bg-accent transition-colors"
-                        >
-                          <Pencil className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setShowDeleteDialog(true)}
-                          disabled={isLoading}
-                          className="hover:bg-destructive/10 hover:text-destructive transition-colors"
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Delete
-                        </Button>
-                      </>
-                    )}
-                    {isAdmin && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={handleToggleVisibility}
-                        disabled={isLoading}
-                        className="hover:bg-accent transition-colors"
-                      >
-                        {isLoading ? (
-                          <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                        ) : comment.isHidden ? (
-                          <Eye className="h-4 w-4 mr-1" />
-                        ) : (
-                          <EyeOff className="h-4 w-4 mr-1" />
-                        )}
-                        {comment.isHidden ? "Unhide" : "Hide"}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </Card>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete Comment</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete this comment? This action cannot
-              be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteDialog(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDelete}
-              disabled={isLoading}
-            >
-              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Delete
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+export function CommentItem({ comment, canModerate, canInteract, novelSlug, chapterSlug, onCreated, onRefresh }: {
+  comment: CommentWithUser; canModerate: boolean; canInteract: boolean; novelSlug: string; chapterSlug: string;
+  onCreated: (comment: CommentWithUser) => void; onRefresh: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const [content, setContent] = useState(comment.content);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const fieldClass = "w-full rounded-[4px] border border-[#DDD5CA] bg-[#FBF8F3] px-3 py-2 text-sm text-[#1D1A24] outline-none transition-colors focus:border-[#3F52CE] focus:ring-2 focus:ring-[#3F52CE]/20 dark:border-[#3A3845] dark:bg-[#14131A] dark:text-[#F3EFE7] dark:focus:border-[#93A5FF] dark:focus:ring-[#93A5FF]/25";
+  async function edit() {
+    setPending(true); setError("");
+    const result = await updateComment({ commentId: comment.id, content, novelSlug, chapterSlug });
+    setPending(false);
+    if (!result.success) setError(result.error);
+    else { setEditing(false); onRefresh(); }
+  }
+  async function remove() {
+    if (!window.confirm("Delete this comment and its replies?")) return;
+    setPending(true); setError("");
+    const result = await deleteComment({ commentId: comment.id, novelSlug, chapterSlug });
+    setPending(false);
+    if (!result.success) setError(result.error);
+    else onRefresh();
+  }
+  return <article className={`flex flex-col gap-3 rounded-[5px] border bg-white p-4 dark:bg-[#1B1A22] sm:p-5 ${comment.isHidden ? "border-[#D9A3A3] opacity-80 dark:border-[#6B3B44]" : "border-[#E4DDD3] dark:border-[#302E3A]"}`}>
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {comment.user.profileUrl ? <Link href={comment.user.profileUrl} className="rounded-[2px] font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:focus-visible:outline-[#93A5FF]">{comment.user.displayName}</Link> : <span className="font-semibold">{comment.user.displayName}</span>}
+        <time className="text-xs text-[#746D7D] dark:text-[#A8A3B5]" dateTime={new Date(comment.createdAt).toISOString()}>{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</time>
+        {comment.isEdited && <span className="rounded-full border border-[#E4DDD3] px-2 py-0.5 text-[10px] font-medium text-[#655F6D] dark:border-[#3A3845] dark:text-[#AAA5B7]">Edited</span>}
+        {comment.isHidden && <span className="rounded-full bg-[#FDE8E8] px-2 py-0.5 text-[10px] font-semibold text-[#9B3B3B] dark:bg-[#3A2024] dark:text-[#FFB4AB]">Hidden · moderator view</span>}
+      </div>
+    </header>
+    {editing ? <div className="flex flex-col gap-2">
+      <textarea value={content} onChange={event => setContent(event.target.value)} maxLength={2000} disabled={pending} className={`min-h-24 ${fieldClass}`} aria-label="Edit comment" />
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="editorial" onClick={edit} disabled={pending || !content.trim()}>Save edit</Button>
+        <Button size="sm" variant="editorialGhost" onClick={() => { setEditing(false); setContent(comment.content); }}>Cancel</Button>
+      </div>
+    </div> : comment.spoiler ? <details className="rounded-[4px] border border-[#D8B46A]/50 bg-[#FFF8E8]/60 p-3 dark:border-[#7A6132] dark:bg-[#2A2318]/60">
+      <summary className="cursor-pointer text-sm font-semibold">Spoiler · reveal comment</summary>
+      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">{comment.content}</p>
+    </details> : <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#3F3A47] dark:text-[#D6D1DF]">{comment.content}</p>}
+    {error && <p role="alert" className="text-sm text-[#B24A3B] dark:text-[#FFB4A9]">{error}</p>}
+    <footer className="flex flex-wrap items-center gap-1 border-t border-[#EEE8DF] pt-2 dark:border-[#2C2A35]">
+      {canInteract && !comment.isHidden && reactions.map(([kind, glyph]) => <Button key={kind} size="sm" variant={comment.myReaction === kind ? "editorialOutline" : "editorialGhost"}
+        aria-label={`${kind.toLowerCase()} reaction · ${comment.reactions[kind]}`} aria-pressed={comment.myReaction === kind}
+        disabled={pending} onClick={async () => { const result = await reactToComment({ commentId: comment.id, kind }); if (result.success) onRefresh(); else setError(result.error); }}>
+        {glyph} <span className="ml-1 tabular-nums">{comment.reactions[kind] || ""}</span>
+      </Button>)}
+      {comment.isOwner && <>
+        <Button size="sm" variant="editorialGhost" onClick={() => setEditing(true)}>Edit</Button>
+        <Button size="sm" variant="editorialGhost" onClick={remove} disabled={pending}>Delete</Button>
+      </>}
+      {canInteract && !comment.isOwner && !canModerate && <CommunityReportButton target="COMMENT" targetId={comment.id} />}
+      {canModerate && <Button size="sm" variant="editorialOutline" disabled={pending} onClick={async () => {
+        const result = await toggleCommentVisibility({ commentId: comment.id, novelSlug, chapterSlug });
+        if (result.success) onRefresh(); else setError(result.error ?? "Moderation failed.");
+      }}>{comment.isHidden ? "Restore" : "Hide"}</Button>}
+      {canInteract && !comment.isHidden && <Button size="sm" variant="editorialGhost" onClick={() => setReplying(open => !open)}>{replying ? "Cancel reply" : "Reply"}</Button>}
+    </footer>
+    {replying && <div className="border-t border-[#EEE8DF] pt-4 dark:border-[#2C2A35]"><CommentForm novelId={comment.novelId} novelSlug={novelSlug} chapterSlug={chapterSlug} parentId={comment.id} onSuccess={created => { onCreated(created); setReplying(false); }} /></div>}
+  </article>;
 }

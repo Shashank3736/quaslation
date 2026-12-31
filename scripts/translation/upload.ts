@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
-import { chapter as chapterTable, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
+import { chapter as chapterTable, chapterRevision, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText, slugify } from "@/lib/utils";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import fs from "fs/promises";
 import path from "path";
 import readline from "readline";
@@ -31,6 +31,8 @@ type Chapter = {
     html: string;
     markdown: string;
   };
+  sourceText?: string;
+  source?: { url?: string };
 };
 
 type VolumeData = {
@@ -62,7 +64,29 @@ async function main() {
     const data: VolumeData = JSON.parse(fileContent);
 
     console.log(`Preparing to upload chapters for Novel ID: ${novelId}, Volume: ${volumeNumber}`);
-    console.log(`Found ${data.chapters.length} chapters in the JSON file.`);
+    const orderedChapters = [...data.chapters].sort((a, b) => a.serial - b.serial);
+    console.log(`Found ${orderedChapters.length} chapters in source serial order.`);
+    const status = new Map<number, "new" | "repeat" | "conflict">();
+    const conflicts: string[] = [];
+    for (const entry of orderedChapters) {
+      const [existing] = await db.select({
+        chapterTitle: chapterTable.title, title: chapterRevision.title,
+        markdown: chapterRevision.markdown, sourceText: chapterRevision.sourceText,
+        sourceRef: chapterRevision.sourceRef,
+      }).from(chapterTable).leftJoin(chapterRevision, and(
+        eq(chapterRevision.chapterId, chapterTable.id),
+        sql`${chapterRevision.number} = (select max(r.number) from "ChapterRevision" r where r."chapterId" = ${chapterTable.id})`,
+      )).where(and(eq(chapterTable.novelId, novelId), eq(chapterTable.serial, entry.serial))).limit(1);
+      if (!existing) { status.set(entry.serial, "new"); continue; }
+      const identical = (existing.title || existing.chapterTitle) === entry.title &&
+        existing.markdown === entry.richText.markdown &&
+        (existing.sourceText || "") === (entry.sourceText || "") &&
+        (existing.sourceRef || null) === (entry.source?.url || null);
+      status.set(entry.serial, identical ? "repeat" : "conflict");
+      if (!identical) conflicts.push(`Serial ${entry.serial}: ${entry.title}`);
+    }
+    console.log(`Preview: ${[...status.values()].filter(value => value === "new").length} new, ${[...status.values()].filter(value => value === "repeat").length} exact repeats, ${conflicts.length} conflicts.`);
+    for (const conflict of conflicts) console.warn("  Existing content will be preserved · " + conflict);
     console.log("---");
 
     const confirmation = await askQuestion(`Do you want to proceed with uploading these chapters? (yes/no): `);
@@ -90,18 +114,18 @@ async function main() {
       console.log(`Created new volume with ID: ${volumeId}`);
     }
 
-    for (const chapter of data.chapters) {
+    let uploadAll = false;
+    for (const chapter of orderedChapters) {
       const { title, serial, number, richText, slug } = chapter;
       console.log(`\nProcessing Chapter: ${title} (Serial: ${serial}, Number: ${number})`);
 
-      const existingChapter = await db.select({ id: chapterTable.id }).from(chapterTable).where(and(eq(chapterTable.novelId, novelId), eq(chapterTable.serial, serial))).limit(1);
-
-      if (existingChapter.length > 0) {
-        console.log("Chapter already exists. Skipping.");
+      if (status.get(serial) !== "new") {
+        console.log(status.get(serial) === "repeat"
+          ? "Exact repeat. Skipping the existing draft."
+          : "Import conflict. Existing chapter or human edits are preserved.");
         continue;
       }
 
-      let uploadAll = false;
       const uploadConfirmation = uploadAll ? 'yes' : await askQuestion(`Upload this chapter? (yes/yes to all/no): `);
 
       if (uploadConfirmation.toLowerCase() === 'no') {
@@ -115,22 +139,20 @@ async function main() {
 
       if (uploadConfirmation.toLowerCase() === 'yes' || uploadAll) {
         console.log(`Uploading chapter: ${title}`);
-        const content = await db.insert(richTextTable).values({
-          markdown: richText.markdown,
-          text: await markdownToText(richText.markdown),
-          html: await markdownToHtml(richText.markdown)
-        }).returning({
-          id: richTextTable.id
-        });
-
-        await db.insert(chapterTable).values({
-          slug: `${slugify(title)}-${volumeNumber}-${number}`,
-          title: title,
-          serial: serial,
-          richTextId: content[0].id,
-          number: number,
-          novelId: novelId,
-          volumeId: volumeId,
+        await db.transaction(async tx => {
+          const [content] = await tx.insert(richTextTable).values({
+            markdown: richText.markdown,
+            text: await markdownToText(richText.markdown),
+            html: await markdownToHtml(richText.markdown),
+          }).returning({ id: richTextTable.id });
+          const [created] = await tx.insert(chapterTable).values({
+            slug: `${slugify(title)}-${volumeNumber}-${number}`, title, serial,
+            richTextId: content.id, number, novelId, volumeId,
+          }).returning({ id: chapterTable.id });
+          await tx.insert(chapterRevision).values({
+            chapterId: created.id, title, markdown: richText.markdown,
+            sourceText: chapter.sourceText || "", sourceRef: chapter.source?.url || null,
+          });
         });
         console.log(`Successfully uploaded chapter: ${title}`);
       }

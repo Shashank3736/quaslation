@@ -12,6 +12,14 @@ export const getNovel = async(id: number) => {
       thumbnail: true,
       id: true,
       slug: true,
+      originalTitle: true,
+      alternateTitles: true,
+      originalLanguage: true,
+      workType: true,
+      releaseYear: true,
+      originalStatus: true,
+      translationStatus: true,
+      totalChapterCount: true,
     },
     with: {
       richText: {
@@ -19,7 +27,11 @@ export const getNovel = async(id: number) => {
           id: true,
           markdown: true,
         }
-      }
+      },
+      terms: { with: { term: true } },
+      credits: { orderBy: (credit, { asc }) => asc(credit.sortOrder) },
+      sources: { orderBy: (source, { asc }) => asc(source.sortOrder) },
+      staffPick: true,
     }
   });
 

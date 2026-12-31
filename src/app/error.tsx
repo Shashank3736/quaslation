@@ -1,53 +1,28 @@
 "use client";
 
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
-import { ExternalLink, Home, AlertTriangle } from "lucide-react"
-import { DISCORD_INVITE_URL } from "@/lib/config"
+import Link from "next/link";
+import { ExternalLink, Home, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DISCORD_INVITE_URL } from "@/lib/config";
 
-export default function Component() {
+export default function ErrorPage() {
   return (
-    <main className="flex flex-col items-center justify-center min-h-screen bg-brutal-orange/10 text-foreground p-4 relative overflow-hidden">
-      {/* Decorative geometric shapes */}
-      <div className="absolute top-20 left-20 w-24 h-24 border-brutal border-black dark:border-white bg-brutal-yellow opacity-40" aria-hidden="true" />
-      <div className="absolute bottom-10 right-10 w-40 h-40 border-brutal border-black dark:border-white bg-brutal-pink rounded-full opacity-30" aria-hidden="true" />
-      <div className="absolute top-1/2 left-10 w-20 h-20 border-brutal border-black dark:border-white bg-brutal-cyan transform rotate-45 opacity-50" aria-hidden="true" />
-      
-      <div className="max-w-md w-full space-y-8 relative z-10 bg-background border-brutal border-black dark:border-white shadow-brutal-xl p-8 rounded-lg">
-        <div className="text-center">
-          <div className="mx-auto h-24 w-24 text-brutal-orange mb-6 relative inline-block">
-            <div className="absolute inset-0 border-brutal border-black dark:border-white bg-brutal-orange/20 rounded-full transform -rotate-6" />
-            <div className="relative z-10 flex items-center justify-center h-full">
-              <AlertTriangle className="h-16 w-16" strokeWidth={3} aria-hidden="true" />
-            </div>
-          </div>
-          <h1 className="text-3xl font-black uppercase mb-4 text-foreground">
-            Oops! Something went wrong
-          </h1>
-          <p className="text-base text-foreground/80 mb-6">
-            {`We're sorry, but it seems like we've encountered an error.`}
-          </p>
-        </div>
-        <div className="space-y-6">
-          <p className="text-center text-sm text-foreground/70 border-l-brutal border-brutal-orange bg-brutal-orange/10 p-4 rounded">
-            Please help us improve by reporting this issue on our Discord server, or return to the home page.
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Link href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
-              <Button className="w-full font-bold" variant="default">
-                <ExternalLink className="mr-2 h-4 w-4" />
-                Join Discord
-              </Button>
-            </Link>
-            <Link href="/home">
-              <Button className="w-full font-bold" variant="outline">
-                <Home className="mr-2 h-4 w-4" />
-                Go to Home
-              </Button>
-            </Link>
-          </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#FBF8F3] px-4 py-12 font-[family-name:var(--font-manrope)] text-[#1D1A24] dark:bg-[#111015] dark:text-[#F3EFE7]">
+      <div className="w-full max-w-md rounded-[6px] border border-[#E4DDD3] bg-white p-6 text-center dark:border-[#302E3A] dark:bg-[#1B1A22] sm:p-8">
+        <AlertCircle className="mx-auto size-10 text-[#B24A3B] dark:text-[#FFB4A9]" aria-hidden="true" />
+        <h1 className="mt-4 font-[family-name:var(--font-newsreader)] text-3xl font-medium leading-tight tracking-[-0.03em]">Something went wrong</h1>
+        <p className="mt-3 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
+          We hit an unexpected error. Please help us improve by reporting it on our Discord server, or return to the home page.
+        </p>
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Button asChild className="gap-2">
+            <Link href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer"><ExternalLink className="size-4" aria-hidden="true" />Join Discord</Link>
+          </Button>
+          <Button variant="outline" asChild className="gap-2">
+            <Link href="/home"><Home className="size-4" aria-hidden="true" />Go to Home</Link>
+          </Button>
         </div>
       </div>
     </main>
-  )
+  );
 }

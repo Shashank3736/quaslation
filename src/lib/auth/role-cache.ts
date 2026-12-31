@@ -1,24 +1,28 @@
 import "server-only";
+import { Redis } from "@upstash/redis";
 import { db } from "../db";
-import { user as userTable } from "../db/schema";
+import { profile as profileTable } from "../db/schema";
 import { eq } from "drizzle-orm";
 
-// Conditionally import KV only if environment variables are set
-let kv: any = null;
-if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
-  kv = require("@vercel/kv").kv;
-}
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+
+// Only create the client when Redis is configured; otherwise fall back to Postgres.
+const redis = redisUrl && redisToken
+  ? new Redis({ url: redisUrl, token: redisToken })
+  : null;
 
 /**
- * Direct database query for user role without caching
- * This is used as a fallback and in edge runtime contexts where unstable_cache isn't available
- * Note: The id parameter is the user's email, which is stored in the clerkId column
+ * Direct database query for a user role using the Supabase auth user ID.
  */
 async function getUserRoleFromDb(id: string): Promise<string> {
-  // The database stores admin users with their email in the clerkId field
-  const data = await db.select().from(userTable).where(eq(userTable.clerkId, id));
-  const userData = data.at(0);
-  return userData ? userData.role : "MEMBER";
+  const data = await db
+    .select({ role: profileTable.role })
+    .from(profileTable)
+    .where(eq(profileTable.id, id))
+    .limit(1);
+
+  return data.at(0)?.role ?? "MEMBER";
 }
 
 /**
@@ -27,14 +31,14 @@ async function getUserRoleFromDb(id: string): Promise<string> {
 export interface RoleCache {
   /**
    * Get user role from cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    * @returns User role or null if not found
    */
   get(userId: string): Promise<string | null>;
 
   /**
    * Set user role in cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    * @param role - User role (ADMIN, SUBSCRIBER, MEMBER)
    * @param ttl - Time to live in seconds (default: 3600 = 1 hour)
    */
@@ -42,7 +46,7 @@ export interface RoleCache {
 
   /**
    * Invalidate user role cache
-   * @param userId - User identifier (email or clerk ID)
+   * @param userId - Supabase auth user ID
    */
   invalidate(userId: string): Promise<void>;
 }
@@ -56,23 +60,23 @@ const DEFAULT_ROLE_CACHE_TTL = 3600;
 /**
  * Generate cache key for user role
  * @param userId - User identifier
- * @returns Cache key in format: role:${userId}
+ * Scope grants to a single Supabase project and deployment environment.
  */
 function getRoleCacheKey(userId: string): string {
-  return `role:${userId}`;
+  return `v4:${process.env.NEXT_PUBLIC_SUPABASE_URL}:${process.env.VERCEL_ENV ?? "local"}:role:${userId}`;
 }
 
 /**
- * KV-based role cache implementation
+ * Redis-based role cache implementation
  */
 export const roleCache: RoleCache = {
   async get(userId: string): Promise<string | null> {
-    if (!kv) {
+    if (!redis) {
       return null; // No cache available, will fall back to database
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      const cachedRole = await kv.get(cacheKey) as string | null;
+      const cachedRole = await redis.get<string>(cacheKey);
       return cachedRole;
     } catch (error) {
       console.error("Role cache get error:", error);
@@ -82,12 +86,12 @@ export const roleCache: RoleCache = {
   },
 
   async set(userId: string, role: string, ttl: number = DEFAULT_ROLE_CACHE_TTL): Promise<void> {
-    if (!kv) {
+    if (!redis) {
       return; // No cache available, skip silently
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      await kv.set(cacheKey, role, { ex: ttl });
+      await redis.set(cacheKey, role, { ex: ttl });
     } catch (error) {
       console.error("Role cache set error:", error);
       // Don't throw error - cache failures should not break the application
@@ -95,12 +99,12 @@ export const roleCache: RoleCache = {
   },
 
   async invalidate(userId: string): Promise<void> {
-    if (!kv) {
+    if (!redis) {
       return; // No cache available, skip silently
     }
     try {
       const cacheKey = getRoleCacheKey(userId);
-      await kv.del(cacheKey);
+      await redis.del(cacheKey);
     } catch (error) {
       console.error("Role cache invalidate error:", error);
       // Don't throw error - cache failures should not break the application
@@ -112,12 +116,12 @@ export const roleCache: RoleCache = {
  * Get user role with caching
  * This function checks the cache first, then falls back to database query
  * 
- * @param userId - User identifier (email or clerk ID)
+ * @param userId - Supabase auth user ID
  * @returns User role (ADMIN, SUBSCRIBER, MEMBER)
  * 
  * @example
  * ```ts
- * const role = await getCachedUserRole(user.emailAddresses[0].emailAddress);
+ * const role = await getCachedUserRole(user.id);
  * if (role === "ADMIN") {
  *   // Allow access to admin routes
  * }

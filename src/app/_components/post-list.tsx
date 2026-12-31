@@ -23,7 +23,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
     {premium ? (
       <div className="flex items-center mb-2">
         <H3 className="mr-2">Chapter {chapter.number}: {chapter.title}</H3>
-        <Badge>Coming Soon</Badge>
+        <Badge>Early access</Badge>
       </div>
     ) : (
       <H3 className="mb-2">Chapter {chapter.number}: {chapter.title}</H3>
@@ -31,7 +31,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
     <p className="mb-2">
       {shortifyString(chapter.description, 255)}
       <Link 
-        className="text-blue-600 dark:text-blue-400 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500" 
+        className="text-blue-600 dark:text-blue-400 hover:underline focus:outline-hidden focus:ring-2 focus:ring-blue-500"
         href={`/novels/${chapter.novel.slug}/${chapter.slug}`}
         aria-label={`Read more about Chapter ${chapter.number}: ${chapter.title}`}
       > 
@@ -41,7 +41,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
     <div className="flex justify-between">
       <Muted>
         <Link 
-          className="hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500" 
+          className="hover:underline focus:outline-hidden focus:ring-2 focus:ring-blue-500"
           href={`/novels/${chapter.novel.slug}`} 
           title={chapter.novel.title}
           aria-label={`View novel: ${chapter.novel.title}`}
@@ -50,9 +50,7 @@ const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = Reac
         </Link>
       </Muted>
       <Muted>
-        <time dateTime={new Date(chapter.publishedAt || chapter.createdAt).toISOString()}>
-          {timeAgo(new Date(chapter.publishedAt || chapter.createdAt))}
-        </time>
+        {premium && chapter.publicAt ? <time dateTime={new Date(chapter.publicAt).toISOString()}>Unlocks {new Date(chapter.publicAt).toLocaleString()}</time> : <time dateTime={new Date(chapter.publishedAt || chapter.createdAt).toISOString()}>{timeAgo(new Date(chapter.publishedAt || chapter.createdAt))}</time>}
       </Muted>
     </div>
   </article>
@@ -96,7 +94,7 @@ export default function PostList({ premium = false }) {
           if (updatedChapters.length !== chaps.length + data.length) {
             toast({
               title: "New Content available",
-              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "premium" : "free"}. Refresh the page to see new ${premium ? "premium" : "free"} chapter at the top.`,
+              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "early access" : "free"}. Refresh the page to see new ${premium ? "early access" : "free"} chapter at the top.`,
               action: <ToastAction altText="Refresh" onClick={() => fetchLatestPosts(0)}>Reload</ToastAction>
             })
           }
@@ -148,7 +146,7 @@ export default function PostList({ premium = false }) {
 
   return (
     <div className="flex flex-col" ref={mainDivRef} role="feed" aria-busy={loading} aria-live="polite">
-      <h2 className="sr-only">{premium ? "Upcoming" : "Latest"} Webnovel Chapters</h2>
+      <h2 className="sr-only">{premium ? "Early access" : "Latest"} Webnovel Chapters</h2>
       {chapters ? chapters.map((chapter) => (
         <ChapterItem key={chapter.slug} chapter={chapter} premium={premium} />
       )) : (

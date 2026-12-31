@@ -2,7 +2,7 @@
 
 ## Core Framework & Runtime
 
-### Next.js 15 with App Router
+### Next.js 16.5 with App Router
 - **Why Chosen**: Latest features including React Server Components, improved performance, and better developer experience
 - **Key Features Used**:
   - App Router for file-based routing
@@ -19,20 +19,20 @@
   - Improved hydration and error boundaries
   - Enhanced TypeScript integration
 
-### TypeScript
-- **Why Chosen**: Type safety, better developer experience, and reduced runtime errors
+### TypeScript 7.1
+- **Why Chosen**: Native compiler performance, type safety, better developer experience, and reduced runtime errors. Lint tooling uses the official side-by-side TypeScript 6 API compatibility package.
 - **Configuration**: Strict mode enabled with comprehensive type checking
 - **Integration**: Full stack type safety from database to UI components
 
-### Node.js 20.x
-- **Why Chosen**: Latest LTS version with improved performance and security
+### Node.js 26.x
+- **Why Chosen**: Current release line with improved performance and security
 - **Features Used**: ES modules, improved error handling, and better async performance
 
 ## Styling & UI Framework
 
-### Tailwind CSS
+### Tailwind CSS 4
 - **Why Chosen**: Utility-first approach, excellent performance, and design consistency
-- **Configuration**: Custom design system with CSS variables for theming
+- **Configuration**: CSS-first custom design system with CSS variables for theming in `src/app/_css/globals.css`
 - **Features Used**:
   - Custom color palette and typography scale
   - Dark mode support with CSS variables

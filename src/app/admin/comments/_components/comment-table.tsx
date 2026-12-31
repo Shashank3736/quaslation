@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import type { CommentTableProps } from "../types";
 import { CommentRow } from "./comment-row";
 
-export function CommentTable({ comments }: CommentTableProps) {
+export function CommentTable({ comments, canDelete }: CommentTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 20;
 
@@ -45,7 +45,7 @@ export function CommentTable({ comments }: CommentTableProps) {
         </TableHeader>
         <TableBody>
           {currentComments.map((comment) => (
-            <CommentRow key={comment.id} comment={comment} />
+            <CommentRow key={comment.id} comment={comment} canDelete={canDelete} />
           ))}
         </TableBody>
       </Table>

@@ -1,16 +1,16 @@
-import { db } from "@/lib/db";
-import { sql } from "@vercel/postgres";
-import { chapter as chapterTable, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
+import { chapter as chapterTable, chapterRevision, richText as richTextTable, volume as volumeTable } from "@/lib/db/schema";
 import { markdownToHtml, markdownToText, slugify } from "@/lib/utils";
-import { config } from "dotenv";
-import { and, eq } from "drizzle-orm";
+import dotenv from "dotenv";
+import { and, eq, sql } from "drizzle-orm";
 import fs from "fs/promises";
 import matter from "gray-matter";
 import { z } from "zod";
 import { randomBytes } from "crypto";
 const path = require("path");
 
-config({ path: '.env.local' });
+dotenv.config({ path: '.env.local' });
+
+const { db, dbClient } = require("@/lib/db") as typeof import("@/lib/db");
 
 const frontmatterSchema = z.object({
   chapter: z.number(),
@@ -20,6 +20,8 @@ const frontmatterSchema = z.object({
   serial: z.number(),
   originalLanguage: z.string().optional(),
   translatedAt: z.union([z.string(), z.date()]).optional(),
+  sourceText: z.string().optional(),
+  sourceRef: z.string().url().optional(),
 });
 
 export interface UploadOptions {
@@ -30,7 +32,7 @@ export interface UploadOptions {
   noResume?: boolean;
 }
 
-export const uploadChapter = async (filePath: string, options: UploadOptions = {}): Promise<{ success: boolean; chapter?: any; error?: string }> => {
+export const uploadChapter = async (filePath: string, options: UploadOptions = {}): Promise<{ success: boolean; skipped?: boolean; chapter?: any; error?: string }> => {
   const {
     baseDir = path.resolve(__dirname, "../output/gemini"),
     novelId,
@@ -64,17 +66,23 @@ export const uploadChapter = async (filePath: string, options: UploadOptions = {
       return { success: false, error: `Volume mismatch` };
     }
 
-
-    const richTextId = await db.transaction(async (tx) => {
-      const content = await tx.insert(richTextTable).values({
-        markdown: markdownContent,
-        text: await markdownToText(markdownContent),
-        html: await markdownToHtml(markdownContent)
-      }).returning({
-        id: richTextTable.id
-      });
-      return content[0].id;
-    });
+    const [existing] = await db.select({
+      chapterTitle: chapterTable.title, title: chapterRevision.title,
+      markdown: chapterRevision.markdown, sourceText: chapterRevision.sourceText,
+      sourceRef: chapterRevision.sourceRef,
+    }).from(chapterTable).leftJoin(chapterRevision, and(
+      eq(chapterRevision.chapterId, chapterTable.id),
+      sql`${chapterRevision.number} = (select max(r.number) from "ChapterRevision" r where r."chapterId" = ${chapterTable.id})`,
+    )).where(and(eq(chapterTable.novelId, frontmatter.novel),
+      eq(chapterTable.serial, frontmatter.serial))).limit(1);
+    if (existing) {
+      const identical = (existing.title || existing.chapterTitle) === frontmatter.title &&
+        existing.markdown === markdownContent && (existing.sourceText || "") === (frontmatter.sourceText || "") &&
+        (existing.sourceRef || null) === (frontmatter.sourceRef || null);
+      return { success: false, skipped: true, error: identical
+        ? "Exact repeat. Existing draft skipped."
+        : "Import conflict. Existing chapter or human edits were preserved." };
+    }
 
     try {
       const volumeData = await db.select({
@@ -92,14 +100,21 @@ export const uploadChapter = async (filePath: string, options: UploadOptions = {
         throw new Error(`Volume ${frontmatter.volume} for novel ${frontmatter.novel} does not exist. Please create the volume first.`);
       }
       const randomChar = randomBytes(6).toString('hex').toLowerCase().substring(0, 6);
-      await db.insert(chapterTable).values({
-        slug: `${slugify(frontmatter.title)}-${randomChar}-${frontmatter.volume}-${frontmatter.chapter}`,
-        title: frontmatter.title,
-        serial: frontmatter.serial,
-        richTextId: richTextId,
-        number: frontmatter.chapter,
-        novelId: frontmatter.novel,
-        volumeId: volumeData[0].id,
+      await db.transaction(async tx => {
+        const [content] = await tx.insert(richTextTable).values({
+          markdown: markdownContent,
+          text: await markdownToText(markdownContent),
+          html: await markdownToHtml(markdownContent),
+        }).returning({ id: richTextTable.id });
+        const [created] = await tx.insert(chapterTable).values({
+          slug: `${slugify(frontmatter.title)}-${randomChar}-${frontmatter.volume}-${frontmatter.chapter}`,
+          title: frontmatter.title, serial: frontmatter.serial, richTextId: content.id,
+          number: frontmatter.chapter, novelId: frontmatter.novel, volumeId: volumeData[0].id,
+        }).returning({ id: chapterTable.id });
+        await tx.insert(chapterRevision).values({
+          chapterId: created.id, title: frontmatter.title, markdown: markdownContent,
+          sourceText: frontmatter.sourceText || "", sourceRef: frontmatter.sourceRef || null,
+        });
       });
 
       if (verbose) {
@@ -109,10 +124,8 @@ export const uploadChapter = async (filePath: string, options: UploadOptions = {
       return { success: true, chapter: frontmatter };
 
     } catch (error) {
-      await db.delete(richTextTable).where(eq(richTextTable.id, richTextId));
       throw error;
     }
-
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     if (verbose) {
@@ -178,7 +191,7 @@ const uploadAllChapters = async (options: UploadOptions = {}) => {
   console.log(`📖 Filter by Novel ID: ${novelId || 'all'}`);
   console.log(`📚 Filter by Volume: ${volumeNumber || 'all'}`);
   console.log(`📝 Verbose logging: ${verbose}`);
-  console.log(`🔄 Resume: ${noResume ? 'no' : 'yes'}`);
+  console.log('Import policy: skip exact repeats and preserve changed existing chapters.');
 
   try {
     const chapterFiles = await findChapterFiles(adjustedBaseDir);
@@ -190,28 +203,28 @@ const uploadAllChapters = async (options: UploadOptions = {}) => {
 
     console.log(`📄 Found ${chapterFiles.length} chapter files to process`);
 
-    // Get already uploaded chapters from database if resume is enabled (default behavior)
-    let uploadedChapters: Set<string> = new Set();
-    if (!noResume && novelId && volumeNumber) {
-      console.log('🔍 Checking database for already uploaded chapters...');
-      const volId = await db.query.volume.findFirst({
-        where: (vol, { and, eq }) => and(eq(vol.novelId, novelId), eq(vol.number, volumeNumber)),
-        columns: {
-          id: true
-        }
-      });
-      if(!volId) throw `Volume ${volumeNumber} do not exist in novel ${novelId}.`
-      const existingChapters = await db.select({
-        chapterNumber: chapterTable.number
-      }).from(chapterTable)
-        .where(and(
-          eq(chapterTable.novelId, novelId),
-          eq(chapterTable.volumeId, volId.id)
-        ));
-
-      uploadedChapters = new Set(existingChapters.map(ch => ch.chapterNumber.toString()));
-      console.log(`📊 Found ${uploadedChapters.size} already uploaded chapters`);
+    const importPreview: string[] = [];
+    for (const filePath of chapterFiles) {
+      const fileContent = await fs.readFile(filePath, "utf-8");
+      const { data, content } = matter(fileContent);
+      const frontmatter = frontmatterSchema.parse(data);
+      const [existing] = await db.select({
+        chapterTitle: chapterTable.title, title: chapterRevision.title,
+        markdown: chapterRevision.markdown, sourceText: chapterRevision.sourceText,
+        sourceRef: chapterRevision.sourceRef,
+      }).from(chapterTable).leftJoin(chapterRevision, and(
+        eq(chapterRevision.chapterId, chapterTable.id),
+        sql`${chapterRevision.number} = (select max(r.number) from "ChapterRevision" r where r."chapterId" = ${chapterTable.id})`,
+      )).where(and(eq(chapterTable.novelId, frontmatter.novel),
+        eq(chapterTable.serial, frontmatter.serial))).limit(1);
+      if (!existing) continue;
+      const identical = (existing.title || existing.chapterTitle) === frontmatter.title &&
+        existing.markdown === content && (existing.sourceText || "") === (frontmatter.sourceText || "") &&
+        (existing.sourceRef || null) === (frontmatter.sourceRef || null);
+      if (!identical) importPreview.push(`Serial ${frontmatter.serial}: ${frontmatter.title}`);
     }
+    console.log(`Import preview: ${importPreview.length} existing conflicts will be preserved.`);
+    for (const conflict of importPreview) console.warn("  " + conflict);
 
     let successCount = 0;
     let failureCount = 0;
@@ -224,15 +237,6 @@ const uploadAllChapters = async (options: UploadOptions = {}) => {
         const { data } = matter(fileContent);
         const frontmatter = frontmatterSchema.parse(data);
 
-        // Skip if already uploaded and resume is enabled (default behavior)
-        if (!noResume && uploadedChapters.has(frontmatter.chapter.toString())) {
-          skippedCount++;
-          if (verbose) {
-            console.log(`⏭️  Skipping chapter - Already uploaded: ${frontmatter.title} (Chapter ${frontmatter.chapter})`);
-          }
-          continue;
-        }
-
         const result = await uploadChapter(filePath, {
           baseDir: adjustedBaseDir,
           novelId,
@@ -241,7 +245,13 @@ const uploadAllChapters = async (options: UploadOptions = {}) => {
           noResume: true
         });
 
-        if (result.success) {
+        if (result.skipped) {
+          skippedCount++;
+          if (result.error?.startsWith("Import conflict")) {
+            failureCount++;
+            errors.push(`File: ${filePath}, Error: ${result.error}`);
+          }
+        } else if (result.success) {
           successCount++;
         } else {
           failureCount++;
@@ -317,7 +327,7 @@ Options:
   --base-dir PATH       Base directory containing chapter files (default: ./scripts/output/gemini)
   --novel-id ID         Filter by specific novel ID
   --volume NUMBER       Filter by specific volume number
-  --no-resume           Process all chapters, including already uploaded ones
+  --no-resume           Recheck all files. Exact repeats and conflicts remain protected.
   --verbose, -v         Enable verbose logging
   --help, -h            Show this help message
 
@@ -331,7 +341,7 @@ Examples:
   # Upload chapters for specific novel and volume
   npx tsx upload.ts --novel-id 16 --volume 8
 
-  # Process all chapters, including already uploaded ones (disable resume)
+  # Recheck all source files and report existing conflicts
   npx tsx upload.ts --no-resume --novel-id 16 --volume 8
 
   # Use custom base directory
@@ -352,7 +362,7 @@ if (require.main === module) {
     })
     .finally(async () => {
       try {
-        await sql.end();
+        await dbClient.end({ timeout: 5 });
         console.log('🔌 Database connection closed.');
       } catch (error) {
         console.warn('⚠️  Warning: Could not close database connection gracefully');

@@ -7,25 +7,20 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
+import { SITE_LOGO } from "@/lib/brand.mjs";
 import { timeAgo, truncateText } from "@/lib/utils";
 import { toggleCommentVisibilityAdmin } from "../actions";
 import type { CommentRowProps } from "../types";
 import { Eye, EyeOff, Trash2 } from "lucide-react";
 import { DeleteDialog } from "./delete-dialog";
 
-export function CommentRow({ comment }: CommentRowProps) {
+export function CommentRow({ comment, canDelete }: CommentRowProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
   const { toast } = useToast();
 
   // Truncate comment content to 100 characters
   const truncatedContent = truncateText(comment.content, 100);
-
-  // Format user display name
-  const userDisplayName = comment.user.username || 
-    (comment.user.firstName && comment.user.lastName 
-      ? `${comment.user.firstName} ${comment.user.lastName}` 
-      : comment.user.firstName || comment.user.lastName || "Unknown User");
 
   // Handle visibility toggle
   const handleToggleVisibility = async () => {
@@ -71,13 +66,15 @@ export function CommentRow({ comment }: CommentRowProps) {
         <TableCell>
           <div className="flex items-center gap-2">
             <Image
-              src={comment.user.imageUrl}
-              alt={userDisplayName}
+              src={comment.user.avatarUrl ?? SITE_LOGO}
+              unoptimized
+              referrerPolicy="no-referrer"
+              alt=""
               width={32}
               height={32}
-              className="rounded-full border-2 border-black dark:border-white"
+              className={comment.user.avatarUrl ? "rounded-full border border-[#E4DDD3] dark:border-[#302E3A]" : undefined}
             />
-            <span className="text-sm font-medium">{userDisplayName}</span>
+            <span className="text-sm font-medium">{comment.user.displayName}</span>
           </div>
         </TableCell>
 
@@ -131,25 +128,25 @@ export function CommentRow({ comment }: CommentRowProps) {
                 </>
               )}
             </Button>
-            <Button
+            {canDelete && <Button
               variant="destructive"
               size="sm"
               onClick={() => setShowDeleteDialog(true)}
             >
               <Trash2 className="h-4 w-4 mr-1" />
               Delete
-            </Button>
+            </Button>}
           </div>
         </TableCell>
       </TableRow>
 
       {/* Delete Confirmation Dialog */}
-      <DeleteDialog
+      {canDelete && <DeleteDialog
         open={showDeleteDialog}
         onOpenChange={setShowDeleteDialog}
         commentId={comment.id}
         commentContent={comment.content}
-      />
+      />}
     </>
   );
 }

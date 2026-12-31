@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <title>Quaslation jellyfish</title>
+  <g stroke="#110B1F" stroke-width="2" stroke-linejoin="round">
+    <path fill="#43C9FF" d="M9 17Q9 22 5 24C2 26 5 30 8 28Q13 25 14 18Z"/>
+    <path fill="#63E6F6" d="M15 18Q15 23 12 26C10 29 14 32 16 29Q20 24 20 19Z"/>
+    <path fill="#617AFF" d="M20 19Q18 26 24 28V31L27 29L30 31V26Q30 24 28 24Q24 23 25 19Z"/>
+    <path fill="#43C9FF" d="M2 14C3 6 10 0 18 1C26 2 31 9 30 16Q29 25 21 21Q16 23 12 20Q8 21 6 19Q1 19 2 14Z"/>
+  </g>
+  <path fill="#617AFF" d="M25 5.3Q30 10 29 16Q28 23 21.6 20.2Q29 14 25 5.3Z"/>
+  <path stroke="#FFF" stroke-width="2" stroke-linecap="round" d="M8 7Q10 5 13 4.5"/>
+  <g fill="#110B1F">
+    <ellipse cx="9" cy="12" rx="2" ry="2.5"/>
+    <ellipse cx="21" cy="13.5" rx="2" ry="2.5"/>
+  </g>
+  <path stroke="#110B1F" stroke-width="1.8" stroke-linecap="round" d="M13 15Q14.5 17 16.5 15.5"/>
+</svg>

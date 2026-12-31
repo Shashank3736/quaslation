@@ -20,27 +20,25 @@ import Link from 'next/link'
 import { createNovel } from './actions'
 import { markdownToHtml } from '@/lib/utils'
 import AutoResizeTextarea from '@/components/auto-resize-textarea'
+import { CatalogFields } from '../catalog-fields'
+import { emptyNovelCatalogInput, novelFormSchema } from '@/lib/novel-catalog-input'
 
-export const createNovelSchema = z.object({
-  title: z.string().min(2),
-  description: z.string().min(2),
-  thumbnail: z.coerce.string().url().or(z.literal(""))
-});
 
 export default function CreateNovelForm() {
   const [preview, setPreview] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const form = useForm<z.infer<typeof createNovelSchema>>({
-    resolver: zodResolver(createNovelSchema),
+  const form = useForm<z.infer<typeof novelFormSchema>>({
+    resolver: zodResolver(novelFormSchema),
     defaultValues: {
       title: '',
       description: '',
-      thumbnail: ''
+      thumbnail: '',
+      ...emptyNovelCatalogInput,
     }
   })
 
-  const onSubmit = async (values: z.infer<typeof createNovelSchema>) => {
+  const onSubmit = async (values: z.infer<typeof novelFormSchema>) => {
     setSubmitting(true)
     const newNovelData = await createNovel(values)
     if (newNovelData.slug) {
@@ -55,9 +53,11 @@ export default function CreateNovelForm() {
         variant: "destructive"
       })
     }
-    form.reset()
+    if (newNovelData.slug) {
+      form.reset()
+      setPreview('')
+    }
     setSubmitting(false)
-    setPreview('')
   }
 
   return (
@@ -116,11 +116,12 @@ export default function CreateNovelForm() {
           <div className="overflow-y-auto">
             <h3 className="font-semibold mb-2">Preview:</h3>
             <article 
-              className="prose dark:prose-invert max-w-none p-2 text-sm rounded-md border"
+              className="prose max-w-none rounded-[4px] border border-[#E4DDD3] p-2 text-sm dark:border-[#302E3A] dark:prose-invert"
               dangerouslySetInnerHTML={{ __html: preview }}
             />
           </div>
         </div>
+        <CatalogFields />
         <Button type="submit" variant="primary" disabled={submitting}>Submit</Button>
       </form>
     </Form>

@@ -1,5 +1,7 @@
 # Database Migration Guide: Supabase to Neon PostgreSQL
 
+> **Local development note:** This is a legacy Supabase-to-Neon guide. For the supported local setup, see "Setup and local development" in the root [README.md](../../README.md). To seed an empty development database with production reading content, use `npm run db:copy-content` (implemented in [copy-production-content.mjs](./copy-production-content.mjs)).
+
 This guide provides step-by-step instructions for migrating your PostgreSQL database from Supabase to Neon using the provided migration scripts.
 
 ## Overview

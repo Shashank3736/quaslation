@@ -1,5 +1,4 @@
 import React from "react";
-import { Card, CardContent } from "../ui/card";
 import { Button } from "../ui/button";
 import { DISCORD_INVITE_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -21,40 +20,34 @@ export const DiscordSVG = ({ className }: { className?: string }) => {
   );
 };
 
-const JoinDiscord = () => {
+const JoinDiscord = ({ variant = "default" }: { variant?: "default" | "editorial" }) => {
+  void variant;
   return (
-    <Card className="group relative overflow-hidden">
-      <CardContent className="p-4 md:p-6 flex flex-col sm:flex-row sm:items-center gap-4 md:gap-6">
-        {/* Icon container */}
-        <div className="flex-shrink-0 flex items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full bg-gradient-to-br-indigo-violet">
-          <DiscordSVG className="w-6 h-6 md:w-8 md:h-8" aria-hidden="true" />
-        </div>
-
-        {/* Content */}
-        <div className="flex-1">
-          <h3 className="text-xl md:text-2xl font-bold tracking-tight text-gradient-indigo-violet">
-            Join our Discord Community
+    <div className="flex h-full flex-col justify-between gap-5 rounded-[5px] border border-[#E4DDD3] bg-white p-5 dark:border-[#302E3A] dark:bg-[#1B1A22]">
+      <div className="flex flex-col gap-3">
+        <span aria-hidden="true" className="inline-flex size-10 items-center justify-center rounded-full bg-[#EAF2FF] text-[#3F52CE] dark:bg-[#19243F] dark:text-[#9FB0FF]">
+          <DiscordSVG className="size-5" />
+        </span>
+        <div>
+          <h3 className="font-[family-name:var(--font-newsreader)] text-xl font-semibold leading-snug tracking-[-0.01em]">
+            Join the reader Discord
           </h3>
-          <p className="mt-2 text-sm md:text-base text-muted-foreground leading-relaxed">
-            Connect with like-minded individuals, participate in discussions, and stay up-to-date with
-            the latest news and updates. You can also request translations for other novels.
+          <p className="mt-2 text-pretty text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
+            Get release alerts when new chapters unlock and discuss theories with fellow readers.
           </p>
         </div>
-
-        {/* Button */}
-        <div className="flex-shrink-0">
-          <Button
-            size="lg"
-            className="hover:opacity-90 transition-opacity shadow-lg w-full sm:w-auto"
-            asChild
-          >
-            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" aria-label="Join Discord community (opens in new tab)">
-              Join Now
-            </a>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <Button variant="editorialOutline" asChild className="w-full sm:w-auto">
+        <a
+          href={DISCORD_INVITE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Join the Quaslation Discord community (opens in new tab)"
+        >
+          Open community invite
+        </a>
+      </Button>
+    </div>
   );
 };
 

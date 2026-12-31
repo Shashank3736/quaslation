@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { Client } from '@gradio/client';
 import dotenv from 'dotenv';
+import { markdownToHtml, markdownToText } from '@/lib/utils';
 
 import type { ChapterEntry, IndexJson, VolumeJson } from './types';
 import { ensureDir, joinOut, volumeFileName, writeJson, writeJsonPretty } from './utils/io';
@@ -160,7 +161,7 @@ async function translateWithRetry(text: string, retries = 3, baseDelayMs = 1000)
   }
 }
 
-async function processWork(baseDir: string, work: string, args: Args): Promise<void> {
+export async function processWork(baseDir: string, work: string, args: Args, translate = translateWithRetry): Promise<void> {
   const workDir = path.join(baseDir, work);
   const indexPath = path.join(workDir, 'index.json');
   const translatedDir = path.join(workDir, 'translated');
@@ -181,8 +182,9 @@ async function processWork(baseDir: string, work: string, args: Args): Promise<v
     if (existing && existing.workId === indexJson.workId) {
       progress = existing;
     }
-  } catch {
-    // ignore, will create fresh
+  } catch (error) {
+    // Never overwrite good translations because their progress file was unreadable.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 
   // Translate index title only (per requirements)
@@ -192,7 +194,7 @@ async function processWork(baseDir: string, work: string, args: Args): Promise<v
   };
 
   try {
-    translatedIndex.title = args.overwrite ? await translateWithRetry(indexJson.title) : translatedIndex.title;
+    translatedIndex.title = args.overwrite ? await translate(indexJson.title) : translatedIndex.title;
   } catch {
     // If overwrite is false, keep original. If true and translation fails, keep original too.
     translatedIndex.title = indexJson.title;
@@ -215,77 +217,77 @@ async function processWork(baseDir: string, work: string, args: Args): Promise<v
 
     const volJson = await loadJson<VolumeJson>(volPath);
 
-    // Prepare chapters list with optional cap
-    const chapters = Array.isArray(volJson.chapters) ? volJson.chapters.slice(0, typeof args.maxChapters === 'number' ? args.maxChapters : volJson.chapters.length) : [];
+    const outVolPath = path.join(translatedDir, fileName);
+    const saved = await loadJson<VolumeJson>(outVolPath).catch(error => {
+      if (error.code !== 'ENOENT') throw error;
+      return undefined;
+    });
+    const previous = new Map(saved?.workId === volJson.workId
+      ? saved.chapters.map(ch => [ch.slug, ch]) : []);
+    const translated = new Map<string, ChapterEntry>();
 
+    // Restore the whole volume, including chapters outside this run's cap.
+    for (const ch of volJson.chapters) {
+      const entry = previous.get(ch.slug);
+      const state = progress.chapters[ch.slug];
+      const sourceText = ch.sourceText || ch.richText.markdown || ch.richText.text;
+      if (state?.status === 'completed' && state.sourceHash === chapterSourceHash(ch) &&
+          entry?.title?.trim() &&
+          entry?.richText?.markdown?.trim() && entry.richText.markdown !== sourceText &&
+          (!entry.sourceText || entry.sourceText === sourceText)) {
+        translated.set(ch.slug, { ...ch, sourceText, title: entry.title, richText: entry.richText });
+      }
+    }
+
+    const chapters = volJson.chapters.slice(0, args.maxChapters);
     console.log(`▶ Translating ${work}/${fileName} chapters=${chapters.length} (concurrency=${args.concurrency}, delayMs=${args.delayMs})`);
 
-    // Build tasks
-    type Task = { chapter: ChapterEntry; idx: number; };
-    const tasks: Task[] = chapters.map((ch, idx) => ({ chapter: ch, idx }));
+    // Serialize checkpoints so progress never gets ahead of the saved Markdown.
+    const writeVol = args.pretty ? writeJsonPretty : writeJson;
+    let pending = Promise.resolve();
+    function checkpoint() {
+      pending = pending.then(async () => {
+        const output = volJson.chapters.flatMap(ch => translated.get(ch.slug) ?? []);
+        const snapshot = { ...progress, lastUpdated: new Date().toISOString(), chapters: { ...progress.chapters } };
+        await writeVol(outVolPath + '.tmp', { ...volJson, chapters: output });
+        await fs.rename(outVolPath + '.tmp', outVolPath);
+        await writeJson(progressPath + '.tmp', snapshot);
+        await fs.rename(progressPath + '.tmp', progressPath);
+      });
+      return pending;
+    }
 
-    // Process with concurrency
-    await withConcurrency(tasks, args.concurrency, args.delayMs, async (task) => {
-      const ch = task.chapter;
+    await withConcurrency(chapters, args.concurrency, args.delayMs, async ch => {
       const sourceHash = chapterSourceHash(ch);
-
-      // Handle --skip-chapters flag
+      const savedTranslation = translated.has(ch.slug);
       if (args.skipChapters?.includes(ch.serial)) {
-        progress.chapters[ch.slug] = {
-          sourceHash,
-          status: 'skipped',
-          translatedAt: new Date().toISOString(),
-        };
-        return; // skip via explicit flag
-      }
-
-      // Skip logic based on hash unless overwrite
-      if (!args.overwrite) {
-        const existing = progress.chapters[ch.slug];
-        if (existing && existing.sourceHash === sourceHash && existing.status === 'completed') {
-          return; // skip unchanged
+        if (!savedTranslation) {
+          progress.chapters[ch.slug] = { sourceHash, status: 'skipped', translatedAt: new Date().toISOString() };
         }
+        return;
       }
+      if (savedTranslation && !args.overwrite) return;
 
-      // Translate title and richText.text only
       try {
-        const newTitle = await translateWithRetry(ch.title);
-        const newText = await translateWithRetry(ch.richText.text);
-
-        // Mutate in place
-        ch.title = newTitle;
-        ch.richText.text = newText;
-        // html and markdown left unchanged by requirement
-
-        progress.chapters[ch.slug] = {
-          sourceHash,
-          status: 'completed',
-          translatedAt: new Date().toISOString(),
-        };
+        const sourceText = ch.sourceText || ch.richText.markdown || ch.richText.text;
+        const title = await translate(ch.title);
+        const markdown = await translate(sourceText);
+        if (!markdown || markdown === sourceText) throw new Error('No translated Markdown returned.');
+        const html = await markdownToHtml(markdown);
+        const text = await markdownToText(markdown);
+        translated.set(ch.slug, { ...ch, sourceText, title, richText: { markdown, html, text } });
+        progress.chapters[ch.slug] = { sourceHash, status: 'completed', translatedAt: new Date().toISOString() };
       } catch (err) {
         console.error(`   ❌ Failed to translate chapter ${ch.slug}:`, (err as Error)?.message || err);
-        progress.chapters[ch.slug] = {
-          sourceHash,
-          status: 'failed',
-          translatedAt: new Date().toISOString(),
-        };
-      } finally {
-        progress.lastUpdated = new Date().toISOString();
-        await writeJson(progressPath, progress); // persist frequently
+        if (!savedTranslation) {
+          progress.chapters[ch.slug] = { sourceHash, status: 'failed', translatedAt: new Date().toISOString() };
+        }
       }
+      await checkpoint();
     });
 
-    // Filter for completed chapters
-    const translatedVolJson: VolumeJson = {
-      ...volJson,
-      chapters: volJson.chapters.filter(ch => progress.chapters[ch.slug]?.status === 'completed'),
-    };
-
-    // Write translated volume file
-    const outVolPath = path.join(translatedDir, fileName);
-    const writeVol = args.pretty ? writeJsonPretty : writeJson;
-    await writeVol(outVolPath, translatedVolJson);
-    console.log(`   ✓ Wrote ${outVolPath} with ${translatedVolJson.chapters.length} translated chapters`);
+    await checkpoint();
+    console.log(`   ✓ Wrote ${outVolPath} with ${translated.size} translated chapters`);
   }
 }
 

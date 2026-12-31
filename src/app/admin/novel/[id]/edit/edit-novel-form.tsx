@@ -21,33 +21,47 @@ import { markdownToHtml } from '@/lib/utils'
 import AutoResizeTextarea from '@/components/auto-resize-textarea'
 import { Novel } from './server'
 import { updateNovel } from './actions'
+import { CatalogFields } from '../../catalog-fields'
+import { NovelCatalogInput, novelFormSchema } from '@/lib/novel-catalog-input'
 
-export const editNovelSchema = z.object({
-  title: z.string().min(2),
-  description: z.string().min(2),
-  thumbnail: z.coerce.string().url().or(z.literal("")),
-});
+
+function catalogDefaults(data: Novel): NovelCatalogInput {
+  const byKind = (kind: string) => data.terms.filter(({ term }) => term.kind === kind).map(({ term }) => term.label).join("\n");
+  return {
+    originalTitle: data.originalTitle ?? "",
+    alternateTitles: data.alternateTitles.join("\n"),
+    originalLanguage: data.originalLanguage ?? "",
+    workType: data.workType ?? "",
+    releaseYear: data.releaseYear?.toString() ?? "",
+    originalStatus: data.originalStatus,
+    translationStatus: data.translationStatus,
+    totalChapterCount: data.totalChapterCount?.toString() ?? "",
+    credits: data.credits.map(item => `${item.role} | ${item.name}`).join("\n"),
+    sources: data.sources.map(item => `${item.label} | ${item.url}`).join("\n"),
+    genres: byKind("GENRE"),
+    tags: byKind("TAG"),
+    warnings: byKind("WARNING"),
+    staffPick: !!data.staffPick,
+    staffPickOrder: data.staffPick?.displayOrder.toString() ?? "0",
+    staffPickNote: data.staffPick?.note ?? "",
+  };
+}
 
 export default function EditNovelForm({ data, html }:{ data: Novel, html: string }) {
   const [preview, setPreview] = useState(html);
   const [submitting, setSubmitting] = useState(false)
   
-  const form = useForm<z.infer<typeof editNovelSchema>>({
-    resolver: zodResolver(editNovelSchema),
+  const form = useForm<z.infer<typeof novelFormSchema>>({
+    resolver: zodResolver(novelFormSchema),
     defaultValues: {
       title: data.title,
       description: data.richText.markdown,
       thumbnail: data.thumbnail || "",
+      ...catalogDefaults(data),
     }
   })
   
-  const onSubmit = async (values: z.infer<typeof editNovelSchema>) => {
-    if(values.title == data.title && values.description == data.richText.markdown && (values.thumbnail == "" ? data.thumbnail === null : data.thumbnail == values.thumbnail)) {
-      toast({
-        description: "First fill something you dumbass.",
-      });
-      return
-    }
+  const onSubmit = async (values: z.infer<typeof novelFormSchema>) => {
     setSubmitting(true)
     const newNovelData = await updateNovel(values, data);
     if (newNovelData.message === "ok") {
@@ -121,11 +135,12 @@ export default function EditNovelForm({ data, html }:{ data: Novel, html: string
           <div className="overflow-y-auto">
             <h3 className="font-semibold mb-2">Preview:</h3>
             <article 
-              className="prose dark:prose-invert max-w-none p-2 prose-sm rounded-md border"
+              className="prose max-w-none rounded-[4px] border border-[#E4DDD3] p-2 prose-sm dark:border-[#302E3A] dark:prose-invert"
               dangerouslySetInnerHTML={{ __html: preview }}
             />
           </div>
         </div>
+        <CatalogFields />
         <Button type="submit" variant="primary" disabled={submitting}>Submit</Button>
       </form>
     </Form>

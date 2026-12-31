@@ -1,73 +1,74 @@
-import { clerkClient, clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-import { NextResponse } from "next/server";
-import { getCachedUserRole } from "./lib/auth/role-cache";
+import { NextResponse, type NextRequest } from "next/server";
+import { hasWorkspace, workspaceFor } from "./lib/auth/workspaces";
 import { chapterIdRedirect } from "./lib/config";
+import { redirectWithSession, updateSession } from "./lib/supabase/proxy";
 
-const isProtectedRoute = createRouteMatcher([
-  "/admin(.*)",
-  "/translate"
-])
-
-// Convert chapterIdRedirect object to Map for O(1) lookup performance
 const chapterRedirectMap = new Map(Object.entries(chapterIdRedirect));
 
-export default clerkMiddleware(async (auth, req) => {
-  const url = new URL(req.url);
-  
-  // Early return for legacy chapter redirects (before auth checks)
-  if (url.pathname.startsWith("/chapter/")) {
-    const chapterId = url.pathname.split("/")[2];
+export default async function proxy(request: NextRequest) {
+  const url = request.nextUrl;
+  const { pathname, search } = url;
+
+  // Preserve legacy chapter redirects before doing session work.
+  if (pathname.startsWith("/chapter/")) {
+    const chapterId = pathname.split("/")[2];
     const chapterSlugs = chapterRedirectMap.get(chapterId);
-    
+
     if (chapterSlugs) {
-      return NextResponse.redirect(new URL(`/novels/${chapterSlugs.novel}/${chapterSlugs.chapter}`, req.url));
+      return NextResponse.redirect(
+        new URL(
+          `/novels/${chapterSlugs.novel}/${chapterSlugs.chapter}`,
+          request.url
+        )
+      );
     }
   }
-  
-  // Early return for public routes - skip all auth processing
-  if (!isProtectedRoute(req)) {
-    return NextResponse.next();
+
+  const { response, user } = await updateSession(request);
+
+  const workspace = workspaceFor(pathname);
+  if (!workspace) {
+    return response;
   }
-  
-  // Protected route handling with cached role lookup
-  const userId = (await auth()).userId;
-  
-  if (userId === null) {
-    // User not authenticated - redirect to sign in
-    return (await auth()).redirectToSignIn();
+
+  if (!user) {
+    const signInUrl = new URL("/auth/sign-in", request.url);
+    signInUrl.searchParams.set("next", `${pathname}${search}`);
+    return redirectWithSession(response, signInUrl);
   }
-  
+
+  // A redirect would replay a draft POST at the home page. The action
+  // authenticates again and locks the assignment on save, allowing the
+  // editor to display a denial without losing the user's unsaved text.
+  if (workspace === "contributor" && request.method === "POST" && request.headers.has("next-action")) {
+    return response;
+  }
+
   try {
-    const user = await (await clerkClient()).users.getUser(userId);
-    const userEmail = user.emailAddresses[0]?.emailAddress;
-    
-    if (!userEmail) {
-      return NextResponse.redirect(new URL("/", req.url));
-    }
-    
-    // Use cached role lookup instead of direct database query
-    const role = await getCachedUserRole(userEmail);
-    
-    if (role !== "ADMIN") {
-      return NextResponse.redirect(new URL("/", req.url));
+    if (!(await hasWorkspace(user.id, workspace))) {
+      return redirectWithSession(response, new URL("/", request.url));
     }
   } catch (error) {
-    // Only log actual errors, not redirect signals
-    if (error instanceof Error && !error.message.includes('NEXT_REDIRECT')) {
-      console.error("Middleware error:", error);
-    }
-    // On error, redirect to home page for safety
-    return NextResponse.redirect(new URL("/", req.url));
+    console.error("Proxy authorization error:", error);
+    return redirectWithSession(response, new URL("/", request.url));
   }
-  
-  return NextResponse.next();
-});
+
+  return response;
+}
 
 export const config = {
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes
-    '/(api|trpc)(.*)',
+    // Always run for admin routes, even when a dynamic segment looks like a
+    // static file (e.g. /admin/chapters/edit/1.png), so the extension
+    // exclusion below cannot bypass auth.
+    "/admin",
+    "/admin/:path*",
+    "/translate/:path*",
+    "/contribute/:path*",
+    "/moderation/:path*",
+    // Skip Next.js internals and static files unless they appear in search params.
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Always run for API routes.
+    "/(api|trpc)(.*)",
   ],
 };

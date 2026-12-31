@@ -1,5 +1,5 @@
 import TurndownService from 'turndown';
-import { load } from 'cheerio';
+import { parse } from 'node-html-parser';
 
 // Configure Turndown to preserve paragraphs and <br> as newlines
 const turndown = new TurndownService({
@@ -34,9 +34,23 @@ turndown.addRule('blockSeparation', {
   }
 });
 
+// node-html-parser serializes non-ASCII characters as numeric entities.
+// Decode those back to UTF-8 so translated novel content stays readable on disk.
+function decodeNonAsciiNumericEntities(html: string): string {
+  return html
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => {
+      const codePoint = parseInt(hex, 16);
+      return codePoint >= 0x80 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+    })
+    .replace(/&#(\d+);/g, (match, decimal) => {
+      const codePoint = parseInt(decimal, 10);
+      return codePoint >= 0x80 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+    });
+}
+
 export function sanitizeHtml(html: string): string {
-  const $ = load(html);
-  $('script, style, noscript, iframe, link, meta').remove();
+  const root = parse(html);
+  root.querySelectorAll('script, style, noscript, iframe, link, meta').forEach((node) => node.remove());
 
   // Remove Kakuyomu site furniture and ads by ids/classes and prefixes
   const furnitureSelectors = [
@@ -52,39 +66,38 @@ export function sanitizeHtml(html: string): string {
     '.related-works', '.related', '.recommend', '.pager',
     '[id^="js-ad-"]', '[id^="ad-"]'
   ].join(',');
-  $(furnitureSelectors).remove();
+  root.querySelectorAll(furnitureSelectors).forEach((node) => node.remove());
 
   // Remove inline event handlers
-  $('[onload],[onclick],[onerror],[onmouseover],[onmouseout],[onchange],[onsubmit]').each((_, el) => {
-    const attribs = el.attribs || {};
-    for (const name of Object.keys(attribs)) {
+  root.querySelectorAll('[onload],[onclick],[onerror],[onmouseover],[onmouseout],[onchange],[onsubmit]').forEach((el) => {
+    for (const name of Object.keys(el.attributes)) {
       if (name.toLowerCase().startsWith('on')) {
-        $(el).removeAttr(name);
+        el.removeAttribute(name);
       }
     }
   });
 
   // Normalize whitespace without collapsing paragraph boundaries
-  $('p, div, li, section, article').each((_, el) => {
-    const txt = $(el).text().replace(/\u00A0/g, ' ').replace(/[ \t]+/g, ' ').trim();
-    if (txt.length) $(el).text(txt);
+  root.querySelectorAll('p, div, li, section, article').forEach((el) => {
+    const txt = el.textContent.replace(/\u00A0/g, ' ').replace(/[ \t]+/g, ' ').trim();
+    if (txt.length) el.textContent = txt;
   });
 
   // Ensure <br> remain as explicit line breaks
   // no-op loop keeps them intact for downstream conversion
-  $('br').each((_) => { /* keep */ });
+  root.querySelectorAll('br').forEach(() => { /* keep */ });
 
   // Prefer body inner HTML if present
-  return $('body').html() || html;
+  return decodeNonAsciiNumericEntities(root.querySelector('body')?.innerHTML || root.innerHTML || html);
 }
 
 export function htmlToText(html: string): string {
-  const $ = load(html);
+  const root = parse(html);
   // Convert <br> to newline tokens, then gather block texts with blank lines
-  $('br').replaceWith('\n');
-  const blocks = $('p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, div, section, article')
-    .toArray()
-    .map(el => $(el).text().replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim())
+  root.querySelectorAll('br').forEach((node) => node.replaceWith('\n'));
+  const blocks = root
+    .querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, div, section, article')
+    .map(el => el.textContent.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim())
     .filter(Boolean);
   return blocks.join('\n\n');
 }

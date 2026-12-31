@@ -1,17 +1,13 @@
-import React from 'react'
-import { getChapter } from './actions'
-import H2 from '@/components/typography/h2';
-import { EditChapterForm } from './form';
+import { notFound } from "next/navigation";
+import { requireAdminProfile } from "@/lib/auth/server";
+import { revisionWorkspace } from "@/lib/db/revisions";
+import { RevisionPanel } from "./form";
 
-const EditChapter = async({ params }:{ params: Promise<{ id: string }>}) => {
-  const paramsResolved = await params;
-  const chapter = await getChapter(parseInt(paramsResolved.id));
-  return (
-    <div>
-      <H2>Chapter {chapter.number}: {chapter.title}</H2>
-      <EditChapterForm data={chapter} />
-    </div>
-  )
+export default async function EditChapter({ params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdminProfile();
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) notFound();
+  const workspace = await revisionWorkspace(admin.id, id);
+  if (!workspace) notFound();
+  return <RevisionPanel data={workspace} back={`/admin/chapters/${workspace.novelId}`} />;
 }
-
-export default EditChapter

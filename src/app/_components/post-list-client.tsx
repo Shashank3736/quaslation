@@ -1,66 +1,17 @@
 "use client"
 
 import React, { useState, useCallback, useRef } from "react"
-import H3 from "@/components/typography/h3"
-import Muted from "@/components/typography/muted"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter } from "@/components/ui/card"
 import { ToastAction } from "@/components/ui/toast"
 import { useToast } from "@/components/ui/use-toast"
 import { action as getLatestPosts } from "./actions"
-import { shortifyString, timeAgo } from "@/lib/utils"
 import Link from "next/link"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertCircle } from "lucide-react"
 import { DISCORD_INVITE_URL } from "@/lib/config"
+import { ReleaseCard } from "./release-card"
 
 type LatestPosts = Awaited<ReturnType<typeof getLatestPosts>>
 type ChapterDetail = LatestPosts[number]
-
-const ChapterItem: React.FC<{ chapter: ChapterDetail; premium: boolean }> = React.memo(({ chapter, premium }) => (
-  <Card role="article" aria-label={`Chapter ${chapter.number}: ${chapter.title}`} className="mb-4 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-brutal-xl hover:dark:shadow-brutal-xl-dark transition-all">
-    <CardContent className="pt-4">
-      {premium ? (
-        <div className="flex items-center mb-2">
-          <H3 className="mr-2">Chapter {chapter.number}: {chapter.title}</H3>
-          <Badge>Coming Soon</Badge>
-        </div>
-      ) : (
-        <H3 className="mb-2">Chapter {chapter.number}: {chapter.title}</H3>
-      )}
-      <p className="mb-2">
-        {shortifyString(chapter.description, 255)}
-        <Link 
-          className="text-brutal-blue font-bold hover:underline focus:outline-none focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2" 
-          href={`/novels/${chapter.novel.slug}/${chapter.slug}`}
-          aria-label={`Read more about Chapter ${chapter.number}: ${chapter.title}`}
-        > 
-          {" "}Read More {">>"}
-        </Link>
-      </p>
-    </CardContent>
-    <CardFooter className="flex justify-between">
-      <Muted>
-        <Link 
-          className="hover:underline focus:outline-none focus:ring-2 focus:ring-brutal-blue focus:ring-offset-2" 
-          href={`/novels/${chapter.novel.slug}`} 
-          title={chapter.novel.title}
-          aria-label={`View novel: ${chapter.novel.title}`}
-        >
-          {shortifyString(chapter.novel.title, 20)}
-        </Link>
-      </Muted>
-      <Muted>
-        <time dateTime={new Date(chapter.publishedAt || chapter.createdAt).toISOString()}>
-          {timeAgo(new Date(chapter.publishedAt || chapter.createdAt))}
-        </time>
-      </Muted>
-    </CardFooter>
-  </Card>
-))
-
-ChapterItem.displayName = 'ChapterItem'
 
 interface PostListClientProps {
   initialChapters: LatestPosts
@@ -76,16 +27,16 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
   const mainDivRef = useRef<HTMLDivElement | null>(null)
 
   const removeDuplicateKeys = useCallback((items: ChapterDetail[]): ChapterDetail[] => {
-    const seenKeys = new Set<string>();
+    const seenKeys = new Set<string>()
     return items.filter(item => {
-      const key = item.slug;
+      const key = item.slug
       if (seenKeys.has(key)) {
-        return false;
+        return false
       } else {
-        seenKeys.add(key);
-        return true;
+        seenKeys.add(key)
+        return true
       }
-    });
+    })
   }, [])
 
   const fetchLatestPosts = useCallback(async (skip: number) => {
@@ -93,7 +44,7 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
     setError(null)
     try {
       const data = await getLatestPosts({ skip, premium })
-      if(data.length < 10) {
+      if (data.length < 10) {
         setMore(false)
       }
       if (skip > 0) {
@@ -102,7 +53,7 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
           if (updatedChapters.length !== chaps.length + data.length) {
             toast({
               title: "New Content available",
-              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "premium" : "free"}. Refresh the page to see new ${premium ? "premium" : "free"} chapter at the top.`,
+              description: `Wow! it seems like new webnovel chapter is available for ${premium ? "early access" : "free"}. Refresh the page to see new ${premium ? "early access" : "free"} chapter at the top.`,
               action: <ToastAction altText="Refresh" onClick={() => window.location.reload()}>Reload</ToastAction>
             })
           }
@@ -129,40 +80,82 @@ export function PostListClient({ initialChapters, premium }: PostListClientProps
   }, [fetchLatestPosts, chapters.length])
 
   if (error) {
-    console.error('PostListClient error:', error)
     return (
-      <Alert variant="destructive">
-        <AlertCircle className="h-4 w-4" />
-        <AlertTitle>Error</AlertTitle>
-        <AlertDescription>
-          <p>
-            Something went wrong. Join our <a href={DISCORD_INVITE_URL} className="underline" target="_blank" rel="noopener noreferrer">Discord Server<span className="sr-only"> (opens in new tab)</span></a> and report it, please.
-          </p>
-          <Button variant="outline" className="mt-2" onClick={() => fetchLatestPosts(0)}>
-            Try Again
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <div role="alert" className="flex flex-col items-start gap-4 rounded-[5px] border border-[#E4DDD3] bg-white p-6 dark:border-[#302E3A] dark:bg-[#1B1A22]">
+        <div className="flex items-start gap-3">
+          <AlertCircle className="mt-0.5 size-5 shrink-0 text-[#B24A3B] dark:text-[#FFB4A9]" aria-hidden="true" />
+          <div>
+            <h3 className="font-[family-name:var(--font-newsreader)] text-xl font-semibold">
+              Couldn&apos;t load chapters
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
+              Something went wrong. Join our{" "}
+              <a
+                href={DISCORD_INVITE_URL}
+                className="font-semibold text-[#3F52CE] underline underline-offset-4 dark:text-[#9FB0FF]"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Discord server<span className="sr-only"> (opens in new tab)</span>
+              </a>{" "}
+              and report it, please.
+            </p>
+          </div>
+        </div>
+        <Button variant="editorialOutline" onClick={() => fetchLatestPosts(0)}>
+          Try again
+        </Button>
+      </div>
     )
   }
 
   return (
-    <div className="flex flex-col" ref={mainDivRef} role="feed" aria-busy={loading} aria-live="polite">
-      <h2 className="sr-only">{premium ? "Upcoming" : "Latest"} Webnovel Chapters</h2>
-      {chapters.map((chapter) => (
-        <ChapterItem key={chapter.slug} chapter={chapter} premium={premium} />
-      ))}
-      {more ? (
-        <Button 
-          className="center self-center" 
-          disabled={loading} 
-          onClick={loadMore}
-          aria-label={loading ? "Loading more chapters" : "Load more chapters"}
-        >
-          {loading ? "Loading..." : "Load More"}
-        </Button>
-      ):(
-        <Muted>No more chapters.</Muted>
+    <div className="flex flex-col gap-8" ref={mainDivRef} role="feed" aria-busy={loading} aria-live="polite">
+      <h2 className="sr-only">{premium ? "Early access" : "Latest"} Webnovel Chapters</h2>
+
+      {chapters.length === 0 ? (
+        <div className="rounded-[5px] border border-dashed border-[#D8D0C6] bg-white/60 p-8 text-center dark:border-[#34323F] dark:bg-[#1B1A22]">
+          <p className="font-[family-name:var(--font-newsreader)] text-xl font-medium">
+            {premium ? "No early-access chapters right now" : "No public releases yet"}
+          </p>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
+            {premium
+              ? "New early-access chapters will appear here as they become available."
+              : "New translations and chapter releases will appear here once they are published."}
+          </p>
+          <Link
+            href="/novels"
+            className="mt-5 inline-flex items-center gap-1 rounded-[3px] text-sm font-semibold text-[#3F52CE] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:text-[#9FB0FF] dark:focus-visible:outline-[#93A5FF]"
+          >
+            Browse the catalog
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+          {chapters.map((chapter) => (
+            <ReleaseCard key={`${chapter.novel.slug}:${chapter.slug}`} chapter={chapter} premium={premium} />
+          ))}
+        </div>
+      )}
+
+      {chapters.length > 0 && (
+        more ? (
+          <div className="flex justify-center">
+            <Button
+              variant="editorialOutline"
+              className="min-w-44"
+              disabled={loading}
+              onClick={loadMore}
+              aria-label={loading ? "Loading more chapters" : "Load more chapters"}
+            >
+              {loading ? "Loading chapters…" : "Load more chapters"}
+            </Button>
+          </div>
+        ) : (
+          <p className="text-center text-sm text-[#746D7D] dark:text-[#A8A3B5]">
+            You&apos;re all caught up.
+          </p>
+        )
       )}
     </div>
   )

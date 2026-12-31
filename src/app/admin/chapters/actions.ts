@@ -1,40 +1,34 @@
 "use server";
 
-import { freeChapters, getNovelLastChapter, publishChapters } from "@/lib/db/query";
+import { requireAdminProfile } from "@/lib/auth/server";
+import { unlockChapter } from "@/lib/db/releases";
+import { refreshPending } from "@/lib/db/deliveries";
+import { refreshRelease } from "@/lib/release-cache";
 import { revalidatePath, updateTag } from "next/cache";
-import { postChapterDiscord } from "./server";
+import { db } from "@/lib/db";
+import { notificationDelivery as delivery } from "@/lib/db/schema";
+import { and, eq } from "drizzle-orm";
 
-export const freeChapter = async (novelId: number, serial: number, novelSlug: string) => {
-  const data = await freeChapters({ novelId, first: serial, last: serial });
-  revalidatePath(`/admin/chapters/${novelId}`);
-  updateTag("chapter");
-  updateTag("chapter:update");
-  updateTag("chapter:update:free");
-  updateTag(`novel:update:${novelSlug}`);
-  for (const { slug } of data) {
-    await postChapterDiscord(slug);
-    updateTag(`chapter:update:${slug}`);
-  }
+export async function freeChapter(novelId: number, chapterId: number) {
+  const actor = await requireAdminProfile();
+  if (process.env.V4_PAUSE_RELEASES === "1") throw new Error("Publishing is paused.");
+  await unlockChapter(actor.id, { novelId, chapterId });
+  await refreshPending(refreshRelease, novelId);
 }
 
-export const publish = async ({ novelId, serial, novelSlug }:{ novelId: number, serial: number, novelSlug: string }) => {
-  const previousChapter = await getNovelLastChapter(novelId);
-  const data = await publishChapters({ novelId, serial });
-  revalidatePath(`/admin/chapters/${novelId}`);
-  updateTag("chapter");
-  updateTag("chapter:update");
-  updateTag("chapter:update:publish");
-  updateTag(`novel:update:${novelSlug}`)
-
-  for (const { slug } of data) {
-    updateTag(`chapter:update:${slug}`)
-  }
-
-  if(previousChapter) {
-    updateTag(`chapter:update:${previousChapter.slug}`);
-  }
-};
+export async function resolveDiscord(data: FormData) {
+  await requireAdminProfile();
+  const id = Number(data.get("id"));
+  const action = data.get("result");
+  if (!Number.isSafeInteger(id) || (action !== "confirmed" && action !== "retry")) return;
+  await db.update(delivery).set(action === "confirmed"
+    ? { status: "CONFIRMED", confirmedAt: new Date(), detail: "Verified by administrator" }
+    : { status: "PENDING", nextAttempt: new Date(), detail: "Retry authorized by administrator" })
+    .where(and(eq(delivery.id, id), eq(delivery.channel, "DISCORD"), eq(delivery.status, "UNCERTAIN")));
+  revalidatePath("/admin/chapters");
+}
 
 export async function revalidate(slug: string) {
-  return updateTag(`chapter:update:${slug}`);
+  await requireAdminProfile();
+  updateTag(`chapter:update:${slug}`);
 }

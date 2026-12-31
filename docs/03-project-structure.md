@@ -5,7 +5,7 @@
 ### Configuration Files
 ```
 ├── next.config.mjs         # Next.js configuration with custom settings
-├── tailwind.config.ts      # Tailwind CSS configuration with custom theme
+├── postcss.config.mjs      # Tailwind CSS 4 PostCSS plugin configuration
 ├── tsconfig.json          # TypeScript configuration with strict settings
 ├── drizzle.config.ts      # Drizzle ORM configuration for database operations
 ├── components.json        # shadcn/ui configuration for component generation
@@ -220,11 +220,9 @@ scripts/
 
 ```
 public/
-├── icon.jpg                # Site favicon and app icon
-├── logo/                   # Brand logos in various formats
-│   ├── logo.svg            # Vector logo
-│   ├── logo-dark.svg       # Dark mode logo
-│   └── logo-text.svg       # Logo with text
+├── logo/
+│   ├── jellyfish-v4.png    # Transparent logo for navigation, feeds and Apple touch icons
+│   └── favicon-v4.svg      # Simplified browser tab icon
 ├── pattern/                # Background patterns and textures
 ├── dummy/                  # Placeholder images for development
 ├── ads.txt                 # Google AdSense verification

@@ -1,4 +1,4 @@
-import { load, Cheerio, CheerioAPI } from 'cheerio';
+import { parse, HTMLElement } from 'node-html-parser';
 
 export type TocEpisode = {
   episodeId: string;
@@ -29,6 +29,10 @@ export type EpisodeParseResult = {
   updatedAt?: string;
 };
 
+function textOf(root: HTMLElement, selector: string): string {
+  return root.querySelector(selector)?.textContent.trim() || '';
+}
+
 export function extractWorkIdFromUrl(url: string): string {
   const m = url.match(/works\/(\d+)/);
   if (!m) throw new Error('Unable to determine workId from URL');
@@ -36,20 +40,20 @@ export function extractWorkIdFromUrl(url: string): string {
 }
 
 export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
-  const $ = load(html);
+  const root = parse(html);
   const workId = extractWorkIdFromUrl(workUrl);
 
   // Title from og:title or main heading
-  const title = $('meta[property="og:title"]').attr('content')
-    || $('h1').first().text().trim()
-    || $('title').text().trim()
+  const title = root.querySelector('meta[property="og:title"]')?.getAttribute('content')
+    || textOf(root, 'h1')
+    || textOf(root, 'title')
     || 'Unknown Title';
 
   // Synopsis: prioritize long-form introduction blocks; exclude catchphrases/short blurbs
   let synopsisHtml: string | null = null;
 
   // Remove known short tagline/catchphrase blocks to avoid false synopsis
-  $('.catchphrase, .work-catchphrase, .tagline, .lead, .summary-short').remove();
+  root.querySelectorAll('.catchphrase, .work-catchphrase, .tagline, .lead, .summary-short').forEach((node) => node.remove());
 
   // Common Kakuyomu introduction containers (long-form)
   const introCandidates: string[] = [
@@ -65,23 +69,23 @@ export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
     'main [class*="introduction"]'
   ];
 
-  function cleanIntro(node: Cheerio<any>) {
-    node.find('script, style, noscript, iframe, link, meta').remove();
-    node.find(
+  function cleanIntro(node: HTMLElement) {
+    node.querySelectorAll('script, style, noscript, iframe, link, meta').forEach((el) => el.remove());
+    node.querySelectorAll(
       [
         '.share','.social','.footer','.next','.prev','.ad','.ads','.advertisement',
         '.widget-ad', '#worksBottomAd', '[id^="js-ad-"]', '[id^="ad-"]'
       ].join(',')
-    ).remove();
+    ).forEach((el) => el.remove());
   }
 
   for (const sel of introCandidates) {
-    const node = $(sel).first();
-    if (node.length) {
+    const node = root.querySelector(sel);
+    if (node) {
       cleanIntro(node);
       // Require some minimum length to ensure we didn't pick a short blurb
-      const html = (node.html() || '').trim();
-      const textLen = node.text().trim().length;
+      const html = node.innerHTML.trim();
+      const textLen = node.textContent.trim().length;
       if (html && textLen >= 80) {
         synopsisHtml = html;
         break;
@@ -91,31 +95,27 @@ export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
 
   // If not found, try a "概要" or "あらすじ" header section capturing until next header
   if (!synopsisHtml) {
-    const overviewHeader = $('h1,h2,h3,h4')
-      .filter((_, el) => {
-        const t = $(el).text().trim();
-        return /概要|あらすじ|紹介|イントロダクション/.test(t);
-      })
-      .first();
-    if (overviewHeader.length) {
+    const overviewHeader = root.querySelectorAll('h1,h2,h3,h4')
+      .find((el) => /概要|あらすじ|紹介|イントロダクション/.test(el.textContent.trim()));
+    if (overviewHeader) {
       let content = '';
-      let cur = overviewHeader.next();
-      while (cur.length && !/^(H1|H2|H3|H4)$/i.test(cur.prop('tagName') || '')) {
+      let cur = overviewHeader.nextElementSibling;
+      while (cur && !/^H[1-4]$/i.test(cur.tagName || '')) {
         // stop if we hit obvious non-content widgets
-        if (cur.is('.share, .social, .footer, .ad, .ads, .advertisement')) break;
-        content += $.html(cur);
-        cur = cur.next();
+        if (cur.matches('.share, .social, .footer, .ad, .ads, .advertisement')) break;
+        content += cur.outerHTML;
+        cur = cur.nextElementSibling;
       }
-      const html = (content || '').trim();
-      const txt = load(`<div>${html}</div>`)('div').text().trim();
+      const html = content.trim();
+      const txt = parse(`<div>${html}</div>`).querySelector('div')?.textContent.trim() || '';
       synopsisHtml = txt.length >= 80 ? html : null;
     }
   }
 
   // Meta description fallbacks (og:description preferred) if still missing
   if (!synopsisHtml) {
-    const ogDesc = $('meta[property="og:description"]').attr('content') || '';
-    const metaDesc = $('meta[name="description"]').attr('content') || '';
+    const ogDesc = root.querySelector('meta[property="og:description"]')?.getAttribute('content') || '';
+    const metaDesc = root.querySelector('meta[name="description"]')?.getAttribute('content') || '';
     const desc = ogDesc || metaDesc;
     synopsisHtml = desc ? `<p>${desc}</p>` : null;
   }
@@ -123,57 +123,55 @@ export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
   // Preserve multi-paragraph text by reading block elements with breaks
   let synopsisText: string | null = null;
   if (synopsisHtml) {
-    const _$ = load(`<div id="synopsis-root">${synopsisHtml}</div>`);
+    const synopsisRoot = parse(`<div id="synopsis-root">${synopsisHtml}</div>`).querySelector('#synopsis-root');
     const blocks: string[] = [];
-    _$('#synopsis-root')
-      .find('p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, div, section, article')
-      .each((_, el) => {
-        const txt = _$(el).text().replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    synopsisRoot?.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li, pre, blockquote, div, section, article')
+      .forEach((el) => {
+        const txt = el.textContent.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         if (txt) blocks.push(txt);
       });
-    synopsisText = blocks.length ? blocks.join('\n\n') : _$('#synopsis-root').text().trim();
+    synopsisText = blocks.length ? blocks.join('\n\n') : synopsisRoot?.textContent.trim() || null;
   }
 
   // TOC parsing: sections under "目次" that group chapters by volumes like "第一章 ..."
   // Strategy: find links matching /works/{workId}/episodes/{episodeId} and group them by the nearest preceding chapter header containing "章"
-  const allEpisodeLinks = $(`a[href*="/works/${workId}/episodes/"]`).toArray();
+  const allEpisodeLinks = root.querySelectorAll(`a[href*="/works/${workId}/episodes/"]`);
 
   type Group = { headerTitle: string; episodes: TocEpisode[] };
   const groups: Group[] = [];
 
   // Build a map of header positions
-  const headers = $('h2, h3, h4').filter((_, el) => $(el).text().includes('章')).toArray();
+  const headers = root.querySelectorAll('h2, h3, h4').filter((el) => el.textContent.includes('章'));
 
-  function findNearestHeaderTitle(el: any): string {
+  function findNearestHeaderTitle(el: HTMLElement): string {
     // Walk backwards to find the closest header above this link
-    let node: any = el;
-    while (node && node.prev) {
-      node = node.prev;
-      if (node.type === 'tag' && ['h2', 'h3', 'h4'].includes((node.tagName || '').toLowerCase())) {
-        const txt = $(node).text().trim();
-        if (txt.includes('章')) return txt;
+    let sibling = el.previousElementSibling;
+    while (sibling) {
+      if (/^H[234]$/i.test(sibling.tagName) && sibling.textContent.includes('章')) {
+        return sibling.textContent.trim();
       }
+      sibling = sibling.previousElementSibling;
     }
     // If not found in siblings, walk up to parent and repeat
-    let parent: any = el.parent;
+    let parent = el.parentNode;
     while (parent) {
       // Check previous siblings at this level
-      let sibling = parent.prev;
-      while (sibling) {
-        if (sibling.type === 'tag' && ['h2', 'h3', 'h4'].includes((sibling.tagName || '').toLowerCase())) {
-          const txt = $(sibling).text().trim();
-          if (txt.includes('章')) return txt;
+      let parentSibling = parent.previousElementSibling;
+      while (parentSibling) {
+        if (/^H[234]$/i.test(parentSibling.tagName) && parentSibling.textContent.includes('章')) {
+          return parentSibling.textContent.trim();
         }
-        sibling = sibling.prev;
+        parentSibling = parentSibling.previousElementSibling;
       }
-      parent = parent.parent;
+      parent = parent.parentNode;
     }
     return '未分類';
   }
 
   const seenEpisodeIds = new Set<string>();
   for (const a of allEpisodeLinks) {
-    const href = $(a).attr('href')!;
+    const href = a.getAttribute('href');
+    if (!href) continue;
     const em = href.match(/episodes\/(\d+)/);
     if (!em) continue;
     const episodeId = em[1];
@@ -185,7 +183,7 @@ export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
     seenEpisodeIds.add(episodeId);
 
     const url = new URL(href, 'https://kakuyomu.jp').toString();
-    const epTitle = $(a).text().trim() || `Episode ${episodeId}`;
+    const epTitle = a.textContent.trim() || `Episode ${episodeId}`;
 
     const headerTitle = headers.length ? findNearestHeaderTitle(a) : '未分類';
 
@@ -243,39 +241,39 @@ export function parseWorkPage(html: string, workUrl: string): WorkParseResult {
 }
 
 export function parseEpisodePage(html: string): EpisodeParseResult {
-  const $ = load(html);
+  const root = parse(html);
 
   const title =
-    $('#contentMain-header .chapter-title').first().text().trim() || // Kakuyomu specific
-    $('#contentMain-header .js-episode-title').first().text().trim() || // Kakuyomu specific
-    $('#contentMain-header').first().text().trim() || // Kakuyomu specific
-    $('meta[property="og:title"]').attr('content') ||
-    $('h1').first().text().trim() ||
-    $('title').text().trim() ||
+    textOf(root, '#contentMain-header .chapter-title') || // Kakuyomu specific
+    textOf(root, '#contentMain-header .js-episode-title') || // Kakuyomu specific
+    textOf(root, '#contentMain-header') || // Kakuyomu specific
+    root.querySelector('meta[property="og:title"]')?.getAttribute('content') ||
+    textOf(root, 'h1') ||
+    textOf(root, 'title') ||
     'Untitled';
 
   // timestamps
-  const published = $('meta[property="article:published_time"]').attr('content')
-    || $('time[datetime]').first().attr('datetime')
+  const published = root.querySelector('meta[property="article:published_time"]')?.getAttribute('content')
+    || root.querySelector('time[datetime]')?.getAttribute('datetime')
     || undefined;
 
-  const updated = $('meta[property="article:modified_time"]').attr('content')
-    || $('time[datetime]').eq(1).attr('datetime')
+  const updated = root.querySelector('meta[property="article:modified_time"]')?.getAttribute('content')
+    || root.querySelectorAll('time[datetime]')[1]?.getAttribute('datetime')
     || undefined;
 
   // article body: try most specific inner content first, then widen
-  let container = $('#contentMain-inner .widget-episodeBody, #contentMain-inner [class*="episodeBody"]').first();
-  if (!container.length) container = $('#contentMain-inner').first();
-  if (!container.length) container = $('article [itemprop="articleBody"]').first();
-  if (!container.length) container = $('article').first();
-  if (!container.length) container = $('[itemprop="articleBody"]').first();
-  if (!container.length) container = $('[role="main"]').first();
-  if (!container.length) container = $('main').first();
+  let container = root.querySelector('#contentMain-inner .widget-episodeBody, #contentMain-inner [class*="episodeBody"]');
+  if (!container) container = root.querySelector('#contentMain-inner');
+  if (!container) container = root.querySelector('article [itemprop="articleBody"]');
+  if (!container) container = root.querySelector('article');
+  if (!container) container = root.querySelector('[itemprop="articleBody"]');
+  if (!container) container = root.querySelector('[role="main"]');
+  if (!container) container = root.querySelector('main');
 
-  function stripFurniture(scope: Cheerio<any>) {
-    scope.find('script, style, noscript, iframe, link, meta').remove();
+  function stripFurniture(scope: HTMLElement) {
+    scope.querySelectorAll('script, style, noscript, iframe, link, meta').forEach((el) => el.remove());
     // Remove Kakuyomu furniture IDs/classes
-    scope.find([
+    scope.querySelectorAll([
       '#episodeFooter',
       '#episode-bottomAd-PC',
       '#contentMain-previousEpisode',
@@ -287,20 +285,23 @@ export function parseEpisodePage(html: string): EpisodeParseResult {
       '.share', '.social', '.footer',
       '.comments', '.comment', '.signup', '.loginPrompt',
       '.related-works', '.related', '.recommend', '.pager'
-    ].join(',')).remove();
+    ].join(',')).forEach((el) => el.remove());
   }
 
   let innerHtml = '';
-  if (container.length) {
+  if (container) {
     // Clone to avoid mutating original DOM
-    const clone = container.clone();
+    const clone = container.clone() as HTMLElement;
     stripFurniture(clone);
-    innerHtml = clone.html() || '';
+    innerHtml = clone.innerHTML || '';
   } else {
     // fallback to body content
-    const body = $('body').clone();
-    stripFurniture(body);
-    innerHtml = body.html() || '';
+    const body = root.querySelector('body');
+    if (body) {
+      const clone = body.clone() as HTMLElement;
+      stripFurniture(clone);
+      innerHtml = clone.innerHTML || '';
+    }
   }
 
   return {

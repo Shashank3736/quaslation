@@ -1,3 +1,4 @@
+import { requireAdminProfile } from "@/lib/auth/server";
 import { getChapters } from '@/lib/db/query';
 import { notFound } from 'next/navigation';
 import React from 'react'
@@ -6,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
 const AdminNovelChapters = async({ params, searchParams }:{ params: Promise<{ novelId: string }>, searchParams: Promise<{ page?: string }>}) => {
+  await requireAdminProfile();
   const paramsResolved = await params;
   const searchParamsResolved = await searchParams;
 
@@ -16,8 +18,8 @@ const AdminNovelChapters = async({ params, searchParams }:{ params: Promise<{ no
   if(isNaN(novelId)) notFound();
   const chapters = await getChapters({ novelId, skip: (page-1)*25, limit: LIMIT });
   return (
-    <div className='m-4'>
-      <div className="flex gap-2 mb-4">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap gap-2">
         <Button asChild>
           <Link href={`${novelId}/create`}>
             Create Chapter +
@@ -30,7 +32,7 @@ const AdminNovelChapters = async({ params, searchParams }:{ params: Promise<{ no
         </Button>
       </div>
       <ChaptersTable data={chapters} />
-      <div className='flex space-x-4 mt-4'>
+      <div className="mt-4 flex gap-3">
         <Button disabled={page === 1} asChild>
           <Link href={`?page=${page-1}`}>Previous</Link>
         </Button>

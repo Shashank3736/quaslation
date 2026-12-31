@@ -1,13 +1,20 @@
 import "server-only";
 import { db } from "."
-import { chapter, novel, richText, user as userTable, volume } from "./schema";
-import { and, desc, eq, gte, isNotNull, isNull, lte, sql, } from "drizzle-orm";
+import { chapter, chapterRevision, chapterRelease, novel, richText, profile as profileTable, volume } from "./schema";
+import { and, desc, eq, gte, isNotNull, lte, sql, } from "drizzle-orm";
 import {
   createCachedQuery,
   CACHE_PRESETS,
   CACHE_TAGS
 } from "@/lib/cache";
-import { updateTag } from "next/cache";
+
+
+// Never move an early chapter's full text into metadata, pagination data,
+// or a guest client component, even for very short chapters.
+const gated = sql<boolean>`(${chapterRelease.publicAt} > now())`;
+const excerpt = sql<string>`left(${richText.text}, least(240, length(${richText.text}) / 4))`;
+const listText = sql<string>`case when ${gated} then ${excerpt} else left(${richText.text}, 400) end`;
+const releaseTime = sql<Date>`case when ${gated} then ${chapterRelease.releasedAt} else ${chapterRelease.publicAt} end`.mapWith(chapterRelease.publicAt);
 
 // Internal query function for releases
 async function _getReleases({ skip = 0, premium = false }) {
@@ -19,28 +26,29 @@ async function _getReleases({ skip = 0, premium = false }) {
       slug: novel.slug,
     },
     slug: chapter.slug,
-    description: richText.text,
-    publishedAt: chapter.publishedAt,
+    description: listText,
+    publishedAt: releaseTime,
+    publicAt: chapterRelease.publicAt,
     createdAt: chapter.createdAt,
   }).from(chapter)
     .where(
       and(
-        eq(chapter.premium, premium),
+        eq(gated, premium === true),
         isNotNull(chapter.publishedAt)
       )
     ).orderBy(
-      desc(chapter.publishedAt),
-      desc(chapter.createdAt)
-    ).innerJoin(novel, eq(chapter.novelId, novel.id))
+      desc(releaseTime), desc(chapter.serial), desc(chapter.id)
+    ).innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
+    .innerJoin(novel, eq(chapter.novelId, novel.id))
     .innerJoin(richText, eq(chapter.richTextId, richText.id)
     ).offset(skip).limit(10);
 }
 
-// Cached version with frequent preset (1 hour)
+// Keep the list short-lived as a fallback if a refresh is interrupted.
 export const getReleases = createCachedQuery(
   _getReleases,
   {
-    revalidate: CACHE_PRESETS.frequent.revalidate,
+    revalidate: 60,
     tags: [CACHE_TAGS.releases.all, CACHE_TAGS.chapter.all],
   },
   ['releases']
@@ -104,6 +112,14 @@ export const getNovelList = createCachedQuery(
 );
 
 // Internal query function for novel by slug
+export const getPublicNovelSlugs = createCachedQuery(async () =>
+  db.selectDistinct({ slug: novel.slug }).from(novel)
+    .innerJoin(chapter, eq(chapter.novelId, novel.id))
+    .innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
+    .where(and(isNotNull(chapter.publishedAt), sql`${chapterRelease.publicAt} <= now()`)),
+  { revalidate: 60, tags: [CACHE_TAGS.chapter.all, CACHE_TAGS.novel.all] },
+  ["public-novel-slugs"]);
+
 async function _getNovelBySlug(slug: string) {
   const data = await db.select({
     id: novel.id,
@@ -143,7 +159,7 @@ export const getNovelVolumes = createCachedQuery(
 );
 
 // Internal query function for novel chapters
-async function _getNovelChapters({ novelId, skip = 0, limit = 50 }: { novelId: number, skip?: number, limit?: number }) {
+async function _getNovelChapters(novelId: number) {
   return db.select({
     slug: chapter.slug,
     title: chapter.title,
@@ -152,29 +168,30 @@ async function _getNovelChapters({ novelId, skip = 0, limit = 50 }: { novelId: n
       title: volume.title
     },
     number: chapter.number,
-    premium: chapter.premium,
-  }).from(chapter)
+    premium: gated,
+    publicAt: chapterRelease.publicAt,
+  }).from(chapter).innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
     .where(and(eq(chapter.novelId, novelId), isNotNull(chapter.publishedAt)))
     .innerJoin(volume, eq(chapter.volumeId, volume.id))
     .orderBy(chapter.serial)
-    .offset(skip).limit(limit)
 }
 
-// Cached version with dynamic preset (12 hours)
+// Published titles and labels only. Search never receives chapter bodies.
 export const getNovelChapters = createCachedQuery(
   _getNovelChapters,
   {
-    revalidate: CACHE_PRESETS.dynamic.revalidate,
+    revalidate: 60,
     tags: [CACHE_TAGS.chapter.all],
   },
   ['novel-chapters']
 );
 
 // Internal query function for chapter by slug
-async function _getChapterBySlug(slug: string) {
+export async function getChapterBySlug(slug: string, novelSlug: string, member = false) {
   const previousChapterSubquery = db
     .select({
       title: chapter.title,
+      number: chapter.number,
       nextSerial: sql<typeof chapter.serial>`${chapter.serial} + 1`.as('next_serial'),
       novelId: chapter.novelId,
       slug: chapter.slug,
@@ -186,6 +203,7 @@ async function _getChapterBySlug(slug: string) {
   const nextChapterSubquery = db
     .select({
       title: chapter.title,
+      number: chapter.number,
       prevSerial: sql<typeof chapter.serial>`${chapter.serial} - 1`.as('prev_serial'),
       novelId: chapter.novelId,
       slug: chapter.slug,
@@ -195,27 +213,36 @@ async function _getChapterBySlug(slug: string) {
     .as('next_chapter');
 
   const data = await db.select({
+    id: chapter.id,
+    revisionId: chapterRevision.id,
     number: chapter.number,
     title: chapter.title,
-    premium: chapter.premium,
-    content: richText.html,
-    textContent: richText.text,
+    premium: gated,
+    releasedAt: chapterRelease.releasedAt,
+    publicAt: chapterRelease.publicAt,
+    content: member ? richText.html : sql<string | null>`case when not ${gated} then ${richText.html} end`,
+    textContent: listText,
     serial: chapter.serial,
     novelId: chapter.novelId,
     novelTitle: novel.title,
+    novelThumbnail: novel.thumbnail,
     volumeNumber: volume.number,
     slug: chapter.slug,
     previous: {
       slug: previousChapterSubquery.slug,
-      title: previousChapterSubquery.title
+      title: previousChapterSubquery.title,
+      number: previousChapterSubquery.number,
     },
     next: {
       slug: nextChapterSubquery.slug,
-      title: nextChapterSubquery.title
+      title: nextChapterSubquery.title,
+      number: nextChapterSubquery.number,
     }
   })
     .from(chapter)
-    .where(and(eq(chapter.slug, slug), isNotNull(chapter.publishedAt)))
+    .innerJoin(chapterRevision, and(eq(chapterRevision.chapterId, chapter.id), eq(chapterRevision.live, true)))
+    .innerJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
+    .where(and(eq(chapter.slug, slug), eq(novel.slug, novelSlug), isNotNull(chapter.publishedAt)))
     .innerJoin(richText, eq(chapter.richTextId, richText.id))
     .innerJoin(novel, eq(novel.id, chapter.novelId))
     .innerJoin(volume, eq(volume.id, chapter.volumeId))
@@ -235,16 +262,6 @@ async function _getChapterBySlug(slug: string) {
     )
   return data[0]
 }
-
-// Cached version with dynamic preset (12 hours)
-export const getChapterBySlug = createCachedQuery(
-  _getChapterBySlug,
-  {
-    revalidate: CACHE_PRESETS.dynamic.revalidate,
-    tags: [CACHE_TAGS.chapter.all],
-  },
-  ['chapter-by-slug']
-);
 
 // Internal query function for chapters between serial numbers
 async function _getNovelChaptersBetweenSerial({ novelId, first, last }: { novelId: number, first: number, last: number }) {
@@ -319,15 +336,21 @@ async function _getChapters({ novelId, skip = 0, limit = 25 }: { novelId?: numbe
     serial: chapter.serial,
     slug: chapter.slug,
     number: chapter.number,
-    title: chapter.title,
+    title: sql<string>`coalesce(${chapterRevision.title}, ${chapter.title})`,
+    state: chapterRevision.state,
+    revision: chapterRevision.number,
+    selected: sql<number | null>`(select r.number from "ChapterRevision" r where r."chapterId" = ${chapter.id} and r.selected)`,
     publishedAt: chapter.publishedAt,
-    premium: chapter.premium,
+    premium: sql<boolean>`coalesce(${gated}, true)`,
     novel: {
       title: novel.title,
       id: novel.id,
       slug: novel.slug,
     }
   }).from(chapter).innerJoin(novel, eq(chapter.novelId, novel.id))
+    .leftJoin(chapterRelease, eq(chapterRelease.chapterId, chapter.id))
+    .leftJoin(chapterRevision, and(eq(chapterRevision.chapterId, chapter.id),
+      sql`${chapterRevision.number} = (select max(r.number) from "ChapterRevision" r where r."chapterId" = ${chapter.id})`))
   if (novelId) data.where(eq(chapter.novelId, novelId)).orderBy(desc(chapter.serial))
   else data.orderBy(desc(chapter.createdAt))
 
@@ -339,69 +362,10 @@ export const getChapters = createCachedQuery(
   _getChapters,
   {
     revalidate: CACHE_PRESETS.realtime.revalidate,
-    tags: [CACHE_TAGS.chapter.all],
+    tags: [CACHE_TAGS.chapter.all, CACHE_TAGS.chapter.admin],
   },
   ['chapters-admin']
 );
-
-export const freeChapters = async ({ novelId, first, last }: { novelId: number, first: number, last: number }) => {
-  const result = await db.update(chapter).set({
-    premium: false,
-    publishedAt: new Date()
-  })
-    .where(
-      and(
-        eq(chapter.novelId, novelId),
-        gte(chapter.serial, first),
-        lte(chapter.serial, last)
-      )
-    )
-    .returning({
-      slug: chapter.slug
-    });
-
-  // Invalidate caches after successful update
-  try {
-    updateTag(CACHE_TAGS.chapter.all);
-    updateTag(CACHE_TAGS.releases.all);
-    updateTag(CACHE_TAGS.releases.free);
-    updateTag(CACHE_TAGS.releases.premium);
-  } catch (error) {
-    console.error('Cache invalidation failed:', error);
-    // Continue execution - cache invalidation failure shouldn't break the mutation
-  }
-
-  return result;
-}
-
-export const publishChapters = async ({ novelId, serial }: { novelId: number, serial: number }) => {
-  const result = await db.update(chapter).set({
-    publishedAt: new Date()
-  })
-    .where(
-      and(
-        lte(chapter.serial, serial),
-        isNull(chapter.publishedAt),
-        eq(chapter.novelId, novelId)
-      )
-    )
-    .returning({
-      slug: chapter.slug
-    });
-
-  // Invalidate caches after successful update
-  try {
-    updateTag(CACHE_TAGS.chapter.all);
-    updateTag(CACHE_TAGS.releases.all);
-    updateTag(CACHE_TAGS.releases.free);
-    updateTag(CACHE_TAGS.releases.premium);
-  } catch (error) {
-    console.error('Cache invalidation failed:', error);
-    // Continue execution - cache invalidation failure shouldn't break the mutation
-  }
-
-  return result;
-}
 
 // Internal query function for latest chapter
 async function _getLatestChapter(novelId: number) {
@@ -453,10 +417,13 @@ export const getNovelFromId = createCachedQuery(
 
 // Internal query function for user role
 async function _getUserRole(id: string) {
-  const data = await db.select().from(userTable).where(eq(userTable.clerkId, id));
-  const userData = data.at(0);
+  const data = await db
+    .select({ role: profileTable.role })
+    .from(profileTable)
+    .where(eq(profileTable.id, id))
+    .limit(1);
 
-  return userData ? userData.role : "MEMBER"
+  return data.at(0)?.role ?? "MEMBER"
 }
 
 // Cached version with frequent preset (1 hour) using config factory for dynamic tags
@@ -469,38 +436,16 @@ export const getUserRole = createCachedQuery(
   ['user-role']
 );
 
-// Internal query function for suggested novels
-async function _getSuggestedNovels({ currentNovelId, count = 3 }: { currentNovelId: number, count?: number }) {
-  return db.select({
-    id: novel.id,
-    slug: novel.slug,
-    title: novel.title,
-    thumbnail: novel.thumbnail,
-    description: richText.text,
-  })
-    .from(novel)
-    .innerJoin(richText, eq(novel.richTextId, richText.id))
-    .where(
-      and(
-        sql`${novel.id} != ${currentNovelId}`,
-        isNotNull(novel.publishedAt),
-        sql`EXISTS (
-          SELECT 1 FROM ${chapter} 
-          WHERE ${chapter.novelId} = ${novel.id} 
-          AND ${chapter.publishedAt} IS NOT NULL
-        )`
-      )
-    )
-    .orderBy(sql`RANDOM()`)
-    .limit(count);
-}
-
-// Cached version with dynamic preset (12 hours)
-export const getSuggestedNovels = createCachedQuery(
-  _getSuggestedNovels,
-  {
-    revalidate: CACHE_PRESETS.dynamic.revalidate,
-    tags: [CACHE_TAGS.novel.all, CACHE_TAGS.chapter.all],
-  },
-  ['suggested-novels']
-);
+export const publicFeed = createCachedQuery(async (novelSlug?: string) => db.select({
+  slug: chapter.slug, number: chapter.number, volume: volume.number,
+  novel: novel.title, novelSlug: novel.slug, publicAt: chapterRelease.publicAt,
+  description: sql<string>`left(${richText.text}, 255)`,
+}).from(chapterRelease)
+  .innerJoin(chapter, eq(chapter.id, chapterRelease.chapterId))
+  .innerJoin(novel, eq(novel.id, chapter.novelId))
+  .innerJoin(volume, eq(volume.id, chapter.volumeId))
+  .innerJoin(richText, eq(richText.id, chapter.richTextId))
+  .where(and(isNotNull(chapter.publishedAt), sql`${chapterRelease.publicAt} between now() - interval '30 days' and now()`,
+    novelSlug ? eq(novel.slug, novelSlug) : undefined))
+  .orderBy(desc(chapterRelease.publicAt), desc(chapter.serial)),
+{ revalidate: 60, tags: [CACHE_TAGS.chapter.updateFree, CACHE_TAGS.chapter.all] }, ["public-feed"]);

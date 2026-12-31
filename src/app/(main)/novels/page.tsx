@@ -1,150 +1,189 @@
-import H2 from '@/components/typography/h2'
-import Muted from '@/components/typography/muted'
-import { Separator } from '@/components/ui/separator'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
-import { DecorativeEmptyState } from '@/components/ui/decorative'
-import { db } from '@/lib/db'
-import { timeAgo } from '@/lib/utils'
-import { Metadata } from 'next'
-import { unstable_cache } from 'next/cache'
-import Image from 'next/image'
-import Link from 'next/link'
-import React from 'react'
+import Link from "next/link";
+import { Metadata } from "next";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getCachedCatalogNovels, getCachedCatalogTerms, CatalogFilters } from "@/lib/db/catalog";
+import { CatalogFilterForm } from "./_components/catalog-filter-form";
+import { CatalogNovelCard } from "./_components/catalog-novel-card";
+import { StaffPickCard } from "./_components/staff-pick-card";
 
 export const metadata: Metadata = {
-  title: "Novels",
-  description: "A list of asian web novels fan translated by the translators of Quaslation."
+  title: "Discover novels",
+  description:
+    "Search Quaslation's fan-translated novels by title, creator, genre, tag and translation status.",
+};
+export const revalidate = 600;
+
+const VALID_STATUSES = ["ONGOING", "COMPLETED", "HIATUS", "CANCELLED", "UNKNOWN"];
+
+function first(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
 }
 
-export const revalidate = 43200; // 12 hours
+export default async function NovelList({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const filters: CatalogFilters = {
+    q: first(params.q),
+    genre: first(params.genre),
+    tag: first(params.tag),
+    status: first(params.status),
+  };
+  const [novels, genres, tags] = await Promise.all([
+    getCachedCatalogNovels(filters),
+    getCachedCatalogTerms("GENRE"),
+    getCachedCatalogTerms("TAG"),
+  ]);
 
-const getNovelList = async () => {
-  const novels = await db.query.novel.findMany({
-    columns: {
-      title: true,
-      slug: true,
-      thumbnail: true,
-    },
-    with: {
-      chapters: {
-        columns: {
-          number: true,
-          slug: true,
-          publishedAt: true,
-          premium: true
-        },
-        with: {
-          volume: {
-            columns: {
-              number: true
-            }
-          }
-        },
-        orderBy: (chapter, { desc }) => desc(chapter.serial),
-        where: (chapter, { isNotNull }) => isNotNull(chapter.publishedAt),
-        limit: 100
-      }
-    },
-    orderBy: (novel) => novel.title
-  })
-  
-  // Filter and transform to include premium status and latest free chapters
-  return novels.map(novel => ({
-    ...novel,
-    hasPremium: novel.chapters.some(ch => ch.premium),
-    chapters: novel.chapters.filter(ch => !ch.premium).slice(0, 2)
-  }))
-}
+  const effectiveStatus =
+    filters.status && VALID_STATUSES.includes(filters.status) ? filters.status : undefined;
+  const hasFilters = Boolean(
+    filters.q?.trim() || filters.genre?.trim() || filters.tag?.trim() || effectiveStatus
+  );
 
-const getCacheData = unstable_cache(getNovelList, ["novels"], {
-  tags: ["chapter:update:free", "novel:update", "novel:create"],
-  revalidate: 12*3600
-});
+  const staffPicks = novels
+    .filter((item) => item.staffPick && item.publicChapterCount > 0)
+    .sort(
+      (a, b) =>
+        (a.staffPick?.displayOrder ?? 0) - (b.staffPick?.displayOrder ?? 0)
+    );
+  const featured = staffPicks[0];
 
-export default async function NovelList() {
-  const novels = await getCacheData()
   return (
-    <div className='p-4'>
-      <div className="text-center mb-12">
-        <H2 className="text-3xl font-bold text-gradient-indigo-violet mb-4">Discover Amazing Novels</H2>
-        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          Explore our collection of fan-translated Asian web novels. Each story is carefully translated and edited by passionate fans.
-        </p>
-      </div>
-      
-      <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'>
-        {novels.map(novel => novel.chapters.length > 0 ? (
-          <Card key={novel.slug} className="border-brutal border-black shadow-brutal-lg hover:shadow-brutal-xl hover:-translate-x-[2px] hover:-translate-y-[2px] transition-all duration-200 relative overflow-hidden bg-background group">
-            {/* Colorful accent corner - top-right triangle */}
-            <div className="absolute top-0 right-0 w-0 h-0 border-l-[60px] border-l-transparent border-t-[60px] border-t-brutal-cyan z-10" />
-            
-            <CardHeader className="pb-4">
-              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg mb-4 border-brutal border-black shadow-brutal-sm">
-                <Image
-                  src={novel.thumbnail || "/dummy/NoImageFound_light_400x600.png"}
-                  alt={novel.title}
-                  className="object-cover w-full h-full"
-                  width={400}
-                  height={600}
+    <div className="flex-1 bg-[#FBF8F3] font-[family-name:var(--font-manrope)] text-[#1D1A24] selection:bg-[#DCE7FF] selection:text-[#15245A] dark:bg-[#111015] dark:text-[#F3EFE7] dark:selection:bg-[#2B3A66] dark:selection:text-[#EEF2FF]">
+      <section
+        aria-labelledby="catalog-heading"
+        className="border-b border-[#E7E0D6] dark:border-[#272531]"
+      >
+        <div className="mx-auto grid w-full max-w-[1024px] grid-cols-1 gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:items-end lg:gap-10 lg:px-8">
+          <div className="flex flex-col items-start gap-4 lg:col-span-8">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center rounded-full bg-[#EAF2FF] px-3 py-1 text-xs font-semibold leading-none text-[#2E4BA8] dark:bg-[#19243F] dark:text-[#B6CCFF]">
+                Quaslation library
+              </span>
+              <span className="text-xs font-medium tracking-[0.02em] text-[#6A6472] dark:text-[#A9A4B6]">
+                Curated fan translations
+              </span>
+            </div>
+
+            <h1
+              id="catalog-heading"
+              className="text-balance font-[family-name:var(--font-newsreader)] text-[2.5rem] font-medium leading-[1.04] tracking-[-0.035em] sm:text-[3.25rem] lg:text-[3.5rem]"
+            >
+              Find your next world.
+            </h1>
+
+            <p className="max-w-xl text-pretty text-base leading-7 text-[#625C6B] dark:text-[#B5B0C0] sm:text-lg sm:leading-8">
+              Explore translated stories by title, creator, genre, tags, and release status.
+            </p>
+          </div>
+
+          {featured && (
+            <aside
+              aria-label="Editor pick"
+              className="flex flex-col gap-2 rounded-[5px] border border-[#E3DCD2] bg-white p-4 dark:border-[#302E3A] dark:bg-[#1B1A22] lg:col-span-4"
+            >
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8F4A22] dark:text-[#FFC5A3]">
+                Editor pick
+              </span>
+              <Link
+                href={`/novels/${featured.slug}`}
+                className="group flex items-center justify-between gap-3 rounded-[3px] font-[family-name:var(--font-newsreader)] text-xl font-semibold leading-snug tracking-[-0.01em] transition-colors hover:text-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:hover:text-[#A9B9FF] dark:focus-visible:outline-[#93A5FF]"
+              >
+                <span className="line-clamp-2">{featured.title}</span>
+                <ArrowRight
+                  className="size-5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
                 />
-                {/* Premium badge on thumbnail */}
-                {novel.hasPremium && (
-                  <div className="absolute top-2 left-2 z-20">
-                    <Badge className="bg-brutal-pink text-white border-2 border-black shadow-brutal-sm font-bold">
-                      PREMIUM
-                    </Badge>
-                  </div>
-                )}
-              </div>
-              <CardTitle className="text-xl text-center font-bold">
-                <Link href={`/novels/${novel.slug}`} title={novel.title} className="hover:underline">
-                  {novel.title}
-                </Link>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <div className="space-y-3">
-                <div className="text-center text-sm text-muted-foreground font-semibold">
-                  Latest Chapters:
-                </div>
-                {novel.chapters.slice(0, 2).map(chap => (
-                  <div key={chap.slug} className="flex items-center justify-between">
-                    <Link
-                      href={`/novels/${novel.slug}/${chap.slug}`}
-                      className="text-sm font-medium hover:text-primary transition-colors"
-                    >
-                      <span className="truncate">
-                        {chap.volume.number < 0 ? "" : `Vol. ${chap.volume.number} `}Chapter {chap.number}
-                      </span>
-                    </Link>
-                    <Muted className="text-xs">{timeAgo(chap.publishedAt || new Date())}</Muted>
-                  </div>
-                ))}
-                {novel.chapters.length > 2 && (
-                  <div className="text-center">
-                    <Link
-                      href={`/novels/${novel.slug}`}
-                      className="text-sm text-primary hover:underline font-medium"
-                    >
-                      View all {novel.chapters.length} chapters →
-                    </Link>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ): null)}
-      </div>
-      
-      {novels.length === 0 && (
-        <DecorativeEmptyState className="text-center">
-          <H2 className="text-2xl font-bold mb-4">No novels available yet</H2>
-          <p className="text-muted-foreground">
-            Check back later for new translations!
-          </p>
-        </DecorativeEmptyState>
+              </Link>
+              <span className="text-[11px] font-medium tabular-nums text-[#746D7D] dark:text-[#A8A3B5]">
+                {featured.publicChapterCount} public{" "}
+                {featured.publicChapterCount === 1 ? "chapter" : "chapters"}
+                {featured.ratingAverage !== null
+                  ? ` · ★ ${featured.ratingAverage.toFixed(1)}`
+                  : ""}
+              </span>
+            </aside>
+          )}
+        </div>
+      </section>
+
+      <section
+        aria-label="Catalog search and filters"
+        className="border-b border-[#E7E0D6] dark:border-[#272531]"
+      >
+        <div className="mx-auto w-full max-w-[1024px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          <CatalogFilterForm
+            filters={filters}
+            genres={genres}
+            tags={tags}
+            resultCount={novels.length}
+          />
+        </div>
+      </section>
+
+      {featured && !hasFilters && (
+        <section
+          aria-labelledby="staff-picks-heading"
+          className="border-b border-[#E7E0D6] bg-[#F5F1EB] dark:border-[#272531] dark:bg-[#17161D]"
+        >
+          <div className="mx-auto w-full max-w-[1024px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#3F52CE] dark:text-[#9FB0FF]">
+                Curated by the team
+              </span>
+              <h2
+                id="staff-picks-heading"
+                className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-4xl"
+              >
+                Staff picks
+              </h2>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+              {staffPicks.slice(0, 4).map((item) => (
+                <StaffPickCard key={item.id} novel={item} />
+              ))}
+            </div>
+          </div>
+        </section>
       )}
+
+      <section aria-labelledby="catalog-results-heading">
+        <div className="mx-auto w-full max-w-[1024px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+          <h2
+            id="catalog-results-heading"
+            className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-4xl"
+          >
+            {hasFilters ? "Search results" : "All novels"}
+          </h2>
+
+          {novels.length ? (
+            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+              {novels.map((item) => (
+                <CatalogNovelCard key={item.id} novel={item} />
+              ))}
+            </div>
+          ) : (
+            <div className="mt-6 rounded-[5px] border border-dashed border-[#D8D0C6] bg-white/60 p-8 text-center dark:border-[#34323F] dark:bg-[#1B1A22]">
+              <h3 className="font-[family-name:var(--font-newsreader)] text-xl font-semibold">
+                No matching titles
+              </h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
+                Try another title, creator, genre, tag, or translation status.
+              </p>
+              {hasFilters && (
+                <Button variant="editorialOutline" asChild className="mt-5">
+                  <Link href="/novels">Clear filters</Link>
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
-  )
+  );
 }
