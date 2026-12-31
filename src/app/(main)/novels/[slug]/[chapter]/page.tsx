@@ -4,7 +4,6 @@ import { shortifyString } from '@/lib/utils';
 import { notFound } from 'next/navigation';
 import { Metadata } from 'next';
 import React from 'react';
-import { CommentSection } from '@/components/shared/comments/comment-section';
 import { getCurrentProfile } from '@/lib/auth/server';
 
 export const revalidate = 86400; // 24 hours
@@ -30,18 +29,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string,
   const chapter = await getChapterBySlug(paramsResolved.chapter, paramsResolved.slug, !!currentProfile);
   if (!chapter) notFound();
   return (
-    <ChapterPage 
+    <ChapterPage
       chapter={chapter}
       owner={currentProfile?.id ?? null}
+      currentUser={currentProfile ? { id: currentProfile.id } : null}
       novelSlug={paramsResolved.slug}
-      commentSection={chapter.content !== null &&
-        <CommentSection
-          novelId={chapter.novelId}
-          novelSlug={paramsResolved.slug}
-          chapterSlug={paramsResolved.chapter}
-          currentUser={currentProfile ? { id: currentProfile.id } : null}
-        />
-      }
     />
   )
 }

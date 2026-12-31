@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { ReaderChapterLink } from "./reader";
 
 export const preferences = z.object({
   font: z.enum(["Literary", "Sans", "Classic", "Mono"]),
@@ -26,8 +27,14 @@ export const bookSchema = z.object({
 export type Book = z.infer<typeof bookSchema>;
 export const entrySchema = bookSchema.merge(positionSchema).extend({ version: id, updatedAt: z.number() });
 export type Entry = z.infer<typeof entrySchema>;
+export type ReadingEntry = Entry & { nextChapter?: ReaderChapterLink | null };
+export type ReadingStatusItem = {
+  novelId: number;
+  serial: number;
+  nextChapter: ReaderChapterLink | null;
+};
 export type AccountState = {
-  entries: Entry[];
+  entries: ReadingEntry[];
   settings: Preferences;
   settingsVersion: number;
 };

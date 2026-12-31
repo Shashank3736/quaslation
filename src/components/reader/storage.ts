@@ -1,4 +1,4 @@
-import { defaults, entrySchema, preferences, type AccountState, type Entry, type Mutation, type Preferences } from "@/lib/reading";
+import { defaults, entrySchema, preferences, type AccountState, type Entry, type Mutation, type Preferences, type ReadingEntry, type ReadingStatusItem } from "@/lib/reading";
 
 const prefix = "quaslation:guest:v4:";
 const positions = prefix + "position:";
@@ -8,7 +8,7 @@ const storageError = "Browser storage is unavailable. Your place and settings wo
 export function guestEntries(novelId?: number) {
   try {
     const keys = novelId ? [positions + novelId] : Object.keys(localStorage).filter(key => key.startsWith(positions));
-    const entries: Entry[] = [];
+    const entries: ReadingEntry[] = [];
     for (const key of keys) {
       try {
         const value = entrySchema.safeParse(JSON.parse(localStorage.getItem(key) ?? "null"));
@@ -68,4 +68,35 @@ export async function postReader(owner: string, data: Mutation) {
 
 export function chapterUrl(entry: Entry) {
   return "/novels/" + encodeURIComponent(entry.slug) + "/" + encodeURIComponent(entry.chapterSlug);
+}
+
+export async function enrichReadingEntries(entries: ReadingEntry[]): Promise<ReadingEntry[]> {
+  const pending = entries.filter(entry => entry.nextChapter === undefined);
+  if (!pending.length) return entries;
+  const nextByKey = new Map<string, ReadingEntry["nextChapter"]>();
+  for (let index = 0; index < pending.length; index += 100) {
+    const batch = pending.slice(index, index + 100);
+    try {
+      const response = await fetch("/api/reading/status", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: batch.map(entry => ({ novelId: entry.novelId, serial: entry.serial })) }),
+      });
+      if (!response.ok) continue;
+      const data = await response.json() as { items?: ReadingStatusItem[] };
+      if (!Array.isArray(data.items)) continue;
+      for (const item of data.items) {
+        if (typeof item?.novelId !== "number" || typeof item.serial !== "number") continue;
+        nextByKey.set(`${item.novelId}:${item.serial}`, item.nextChapter ?? null);
+      }
+    } catch {
+      // Keep the status unknown; the reader can still open the saved chapter.
+    }
+  }
+  return entries.map(entry => {
+    if (entry.nextChapter !== undefined) return entry;
+    const key = `${entry.novelId}:${entry.serial}`;
+    return nextByKey.has(key) ? { ...entry, nextChapter: nextByKey.get(key) } : entry;
+  });
 }

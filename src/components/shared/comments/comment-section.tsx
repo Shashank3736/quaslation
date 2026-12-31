@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { CommentForm } from "./comment-form";
 import { CommentList } from "./comment-list";
 import { SignInPrompt } from "./sign-in-prompt";
@@ -9,6 +9,7 @@ import type { CommentWithUser } from "@/lib/actions/comments";
 export function CommentSection({ novelId, novelSlug, chapterSlug, currentUser }: {
   novelId: number; novelSlug: string; chapterSlug: string; currentUser?: { id: string } | null;
 }) {
+  const headingId = useId();
   const [comments, setComments] = useState<CommentWithUser[]>([]);
   const [canModerate, setCanModerate] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -37,10 +38,10 @@ export function CommentSection({ novelId, novelSlug, chapterSlug, currentUser }:
     return () => { current = false; };
   }, [novelId, chapterSlug]);
 
-  return <section aria-labelledby="comments-heading" className="bg-[#FBF8F3] dark:bg-[#111015]">
+  return <section aria-labelledby={headingId} className="bg-[#FBF8F3] dark:bg-[#111015]">
     <div className="mx-auto w-full max-w-[760px] px-4 py-12 sm:px-6 sm:py-16">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h2 id="comments-heading" className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-[2.15rem]">
+        <h2 id={headingId} className="font-[family-name:var(--font-newsreader)] text-[1.9rem] font-medium leading-tight tracking-[-0.025em] sm:text-[2.15rem]">
           Chapter discussion
         </h2>
         {!loading && <span className="text-xs font-medium tabular-nums text-[#746D7D] dark:text-[#A8A3B5]">{comments.length} {comments.length === 1 ? "comment" : "comments"}</span>}

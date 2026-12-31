@@ -1,4 +1,4 @@
-import { and, desc, eq, isNotNull, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import { db } from ".";
 import { chapter, chapterRelease, chapterRevision, novel, profile, readerPreferences, readingActivity, readingProgress, richText } from "./schema";
 import { defaults, isEarlier, resolvePassage, type AccountState, type Mutation } from "../reading";
@@ -23,8 +23,31 @@ export async function readAccount(owner: string, novelId?: number): Promise<Acco
     positions(db, owner, novelId),
     db.select().from(readerPreferences).where(eq(readerPreferences.profileId, owner)),
   ]);
+  const novelIds = Array.from(new Set(rows.map(row => row.novelId)));
+  const published = novelIds.length ? await db.select({
+    novelId: chapter.novelId,
+    serial: chapter.serial,
+    slug: chapter.slug,
+    title: chapter.title,
+    number: chapter.number,
+  }).from(chapter)
+    .where(and(inArray(chapter.novelId, novelIds), isNotNull(chapter.publishedAt)))
+    .orderBy(chapter.novelId, chapter.serial) : [];
+  const byNovel = new Map<number, typeof published>();
+  for (const row of published) {
+    const list = byNovel.get(row.novelId);
+    if (list) list.push(row);
+    else byNovel.set(row.novelId, [row]);
+  }
   return {
-    entries: rows.map(row => ({ ...row, updatedAt: row.updatedAt.getTime() })),
+    entries: rows.map(row => {
+      const next = byNovel.get(row.novelId)?.find(item => item.serial > row.serial);
+      return {
+        ...row,
+        updatedAt: row.updatedAt.getTime(),
+        nextChapter: next ? { slug: next.slug, title: next.title, number: next.number } : null,
+      };
+    }),
     settings: prefs?.settings ?? defaults, settingsVersion: prefs?.version ?? 0,
   };
 }

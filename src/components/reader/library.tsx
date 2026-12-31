@@ -3,18 +3,71 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Bookmark, ChevronDown } from "lucide-react";
+import { ArrowRight, Bookmark, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NovelCover } from "@/components/shared/novel-cover";
-import { positionSchema, type AccountState, type Entry } from "@/lib/reading";
-import { chapterUrl, forgetGuest, guestEntries, loadReader, postReader, saveGuestSettings } from "./storage";
+import { readerChapterPath, readerNovelPath } from "@/lib/reader";
+import { positionSchema, type AccountState, type Entry, type ReadingEntry } from "@/lib/reading";
+import { chapterUrl, enrichReadingEntries, forgetGuest, guestEntries, loadReader, postReader, saveGuestSettings } from "./storage";
 import { Settings } from "./settings";
 
 const progressClass =
   "h-1.5 w-full appearance-none overflow-hidden rounded-full bg-[#ECE6DD] accent-[#617AFF] [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-[#617AFF] [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-[#ECE6DD] [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[#617AFF] dark:bg-[#34323E] dark:accent-[#93A5FF] dark:[&::-moz-progress-bar]:bg-[#93A5FF] dark:[&::-webkit-progress-bar]:bg-[#34323E] dark:[&::-webkit-progress-value]:bg-[#93A5FF]";
 
-function place(entry: Entry) {
-  return `Chapter ${entry.number} · ${entry.percent}%`;
+type EntryView =
+  | { kind: "resume"; href: string; status: string; action: string; percent: number }
+  | { kind: "next"; href: string; status: string; action: string; percent: number; nextNumber: number }
+  | { kind: "checking"; href: string; status: string; action: string; percent: number }
+  | { kind: "complete"; href: null; status: string; action: string; percent: number };
+
+function entryView(entry: ReadingEntry): EntryView {
+  if (entry.percent < 100) {
+    return {
+      kind: "resume",
+      href: chapterUrl(entry),
+      status: `Chapter ${entry.number} · ${entry.percent}%`,
+      action: `Resume chapter ${entry.number}`,
+      percent: entry.percent,
+    };
+  }
+  if (entry.nextChapter === undefined) {
+    return {
+      kind: "checking",
+      href: readerNovelPath(entry.slug),
+      status: `Chapter ${entry.number} finished`,
+      action: "View novel",
+      percent: 100,
+    };
+  }
+  if (entry.nextChapter) {
+    const next = entry.nextChapter;
+    return {
+      kind: "next",
+      href: readerChapterPath(entry.slug, next.slug),
+      status: `Chapter ${entry.number} complete · Chapter ${next.number} available`,
+      action: `Continue to chapter ${next.number}`,
+      percent: 100,
+      nextNumber: next.number,
+    };
+  }
+  return {
+    kind: "complete",
+    href: null,
+    status: "All chapters read",
+    action: "Completed",
+    percent: 100,
+  };
+}
+
+function place(entry: ReadingEntry) {
+  return entryView(entry).status;
+}
+
+function CompletedBadge({ detail = false }: { detail?: boolean }) {
+  return <span role="status" className="inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-[#BFD3C2] bg-[#EEF7EF] px-3 py-2 text-sm font-semibold text-[#245A31] dark:border-[#33543B] dark:bg-[#17251A] dark:text-[#A8DDB3]">
+    <Check className="size-4" aria-hidden="true" />
+    {detail ? "Completed · All chapters read" : "Completed"}
+  </span>;
 }
 
 function ReadingAction({ href, label }: { href: string; label: string }) {
@@ -32,7 +85,7 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
   fallbackChapter?: { href: string; label: string };
 }) {
   const [state, setState] = useState<AccountState>();
-  const [guests, setGuests] = useState<Entry[]>([]);
+  const [guests, setGuests] = useState<ReadingEntry[]>([]);
   const [message, setMessage] = useState("");
   const [settingsMessage, setSettingsMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -44,8 +97,19 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
     loadReader(owner, novelId).then(data => {
       if (!active) return;
       setState(data);
+      if (data.entries.some(entry => entry.nextChapter === undefined)) {
+        void enrichReadingEntries(data.entries).then(entries => {
+          if (!active) return;
+          setState(current => current ? { ...current, entries } : current);
+        });
+      }
       if (owner) {
-        try { setGuests(guestEntries(novelId)); } catch { /* Local saves are optional. */ }
+        let guestList: ReadingEntry[] = [];
+        try { guestList = guestEntries(novelId); } catch { /* Local saves are optional. */ }
+        setGuests(guestList);
+        if (guestList.some(entry => entry.nextChapter === undefined)) {
+          void enrichReadingEntries(guestList).then(entries => { if (active) setGuests(entries); });
+        }
       }
     }).catch(error => { if (active) setMessage(error.message); });
     return () => { active = false; };
@@ -59,7 +123,11 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
         point: positionSchema.parse(entry), version: old?.version ?? 0 });
       setState(await loadReader(owner));
       forgetGuest(entry);
-      setGuests(guestEntries());
+      const remaining = guestEntries();
+      setGuests(remaining);
+      if (remaining.some(row => row.nextChapter === undefined)) {
+        void enrichReadingEntries(remaining).then(setGuests);
+      }
       setMessage("Position imported. Open the chapter to resume.");
     } catch (error) { setMessage((error as Error).message); }
     finally { setPending(false); }
@@ -91,7 +159,11 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
   const { entries } = state;
   if (novelId) {
     const entry = entries[0];
-    if (entry) return <ReadingAction href={chapterUrl(entry)} label={`Resume chapter ${entry.number}`} />;
+    if (entry) {
+      const view = entryView(entry);
+      if (view.kind === "complete") return <CompletedBadge detail />;
+      return <ReadingAction href={view.href} label={view.action} />;
+    }
     if (fallbackChapter) return <ReadingAction href={fallbackChapter.href} label={fallbackChapter.label} />;
     return null;
   }
@@ -108,33 +180,42 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
               <p className="mt-2 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">Pick up right where you left off.</p>
             </div>
             <span className="self-start text-xs font-medium tabular-nums text-[#746D7D] dark:text-[#A8A3B5] sm:self-auto">
-              {entries.length} active series
+              {entries.length} {entries.length === 1 ? "novel" : "novels"} tracked
             </span>
           </div>
 
           {entries.length > 0 ? <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {entries.map(entry => <article key={entry.novelId} className="flex h-full min-w-0 flex-col gap-4 rounded-[5px] border border-[#E2DBD0] bg-white p-5 transition-colors hover:border-[#B7C2EB] dark:border-[#34323E] dark:bg-[#201F29] dark:hover:border-[#5B69A8]">
-              <div className="flex gap-4">
-                <Link href={`/novels/${entry.slug}`} aria-label={`View novel: ${entry.title}`} className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-[3px] border border-[#E4DDD3] bg-[#F1EDE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3F52CE] dark:border-[#34323F] dark:bg-[#24232E] dark:focus-visible:outline-[#93A5FF]">
-                  <NovelCover src={entry.thumbnail} fallback="brand" showFallbackLabel={false} alt={`Cover art for ${entry.title}`} sizes="80px" className="object-cover" />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#746D7D] tabular-nums dark:text-[#A8A3B5]">Chapter {entry.number} · {entry.percent}%</p>
-                  <h3 className="mt-1.5 line-clamp-2 font-[family-name:var(--font-newsreader)] text-[1.2rem] font-semibold leading-snug tracking-[-0.015em]">
-                    <Link href={`/novels/${entry.slug}`} className="rounded-[2px] transition-colors hover:text-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:hover:text-[#A9B9FF] dark:focus-visible:outline-[#93A5FF]">{entry.title}</Link>
-                  </h3>
+            {entries.map(entry => {
+              const view = entryView(entry);
+              return <article key={entry.novelId} className="flex h-full min-w-0 flex-col gap-4 rounded-[5px] border border-[#E2DBD0] bg-white p-5 transition-colors hover:border-[#B7C2EB] dark:border-[#34323E] dark:bg-[#201F29] dark:hover:border-[#5B69A8]">
+                <div className="flex gap-4">
+                  <Link href={readerNovelPath(entry.slug)} aria-label={`View novel: ${entry.title}`} className="relative aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-[3px] border border-[#E4DDD3] bg-[#F1EDE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3F52CE] dark:border-[#34323F] dark:bg-[#24232E] dark:focus-visible:outline-[#93A5FF]">
+                    <NovelCover src={entry.thumbnail} fallback="brand" showFallbackLabel={false} alt={`Cover art for ${entry.title}`} sizes="80px" className="object-cover" />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#746D7D] tabular-nums dark:text-[#A8A3B5]">{view.status}</p>
+                    <h3 className="mt-1.5 line-clamp-2 font-[family-name:var(--font-newsreader)] text-[1.2rem] font-semibold leading-snug tracking-[-0.015em]">
+                      <Link href={readerNovelPath(entry.slug)} className="rounded-[2px] transition-colors hover:text-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:hover:text-[#A9B9FF] dark:focus-visible:outline-[#93A5FF]">{entry.title}</Link>
+                    </h3>
+                  </div>
                 </div>
-              </div>
-              <div className="mt-auto flex flex-col gap-3">
-                <progress className={progressClass} aria-label={`Reading progress for ${entry.title}`} value={entry.percent} max={100} />
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEE8DF] pt-3 dark:border-[#2C2A35]">
-                  <time dateTime={new Date(entry.updatedAt).toISOString()} className="text-xs text-[#746D7D] dark:text-[#A8A3B5]">Last read {formatDistanceToNow(entry.updatedAt, { addSuffix: true })}</time>
-                  <Button variant="editorialOutline" size="sm" asChild className="shrink-0 px-3.5">
-                    <Link href={chapterUrl(entry)} aria-label={`Resume ${entry.title}`}>Resume</Link>
-                  </Button>
+                <div className="mt-auto flex flex-col gap-3">
+                  <progress className={progressClass} aria-label={`Reading progress for ${entry.title}`} value={view.percent} max={100} />
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEE8DF] pt-3 dark:border-[#2C2A35]">
+                    <time dateTime={new Date(entry.updatedAt).toISOString()} className="text-xs text-[#746D7D] dark:text-[#A8A3B5]">Last read {formatDistanceToNow(entry.updatedAt, { addSuffix: true })}</time>
+                    {view.kind === "resume" || view.kind === "next" ? (
+                      <Button variant={view.kind === "next" ? "editorial" : "editorialOutline"} size="sm" asChild className="shrink-0 px-3.5">
+                        <Link href={view.href} aria-label={view.kind === "next" ? view.action : `Resume ${entry.title}`}>{view.kind === "next" ? "Next chapter" : "Resume"}</Link>
+                      </Button>
+                    ) : view.kind === "checking" ? (
+                      <span role="status" className="text-xs font-medium text-[#746D7D] dark:text-[#A8A3B5]">Checking…</span>
+                    ) : (
+                      <CompletedBadge />
+                    )}
+                  </div>
                 </div>
-              </div>
-            </article>)}
+              </article>;
+            })}
           </div> : <p className="mt-7 rounded-[5px] border border-dashed border-[#D8D0C6] bg-white/60 p-6 text-sm leading-6 text-[#655F6D] dark:border-[#34323F] dark:bg-[#1B1A22] dark:text-[#AAA5B7]">
             {owner && guests.length > 0 ? "No account reading positions yet. Guest progress on this browser is ready to import below." : <>Start a chapter and your place will appear here. <Link href="/novels" className="rounded-[2px] font-semibold text-[#3F52CE] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:text-[#9FB0FF] dark:focus-visible:outline-[#93A5FF]">Browse the catalog</Link></>}
           </p>}
@@ -209,24 +290,35 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
         </div>
 
         {visible.length > 0 && <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-2">
-          {visible.map(entry => <article key={entry.novelId} className="flex h-full min-w-0 flex-col gap-4 rounded-[5px] border border-[#E2DBD0] bg-white p-5 dark:border-[#34323E] dark:bg-[#201F29]">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#746D7D] dark:text-[#A8A3B5]">Chapter {entry.number}</span>
-              <span className="shrink-0 rounded-full bg-[#EEF4FF] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#2E4BA8] dark:bg-[#1D2A47] dark:text-[#B6CCFF]">{entry.percent}%</span>
-            </div>
-            <h3 className="line-clamp-2 font-[family-name:var(--font-newsreader)] text-[1.35rem] font-semibold leading-snug tracking-[-0.015em]">
-              <Link href={chapterUrl(entry)} className="rounded-[2px] transition-colors hover:text-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:hover:text-[#A9B9FF] dark:focus-visible:outline-[#93A5FF]">{entry.title}</Link>
-            </h3>
-            <div className="mt-auto space-y-4">
-              <progress className={progressClass} aria-label={`Reading progress for ${entry.title}`} value={entry.percent} max={100} />
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEE8DF] pt-3 dark:border-[#2C2A35]">
-                <time dateTime={new Date(entry.updatedAt).toISOString()} className="text-xs text-[#746D7D] dark:text-[#A8A3B5]">Last read {formatDistanceToNow(entry.updatedAt, { addSuffix: true })}</time>
-                <Button variant="editorial" size="sm" asChild className="shrink-0 px-3.5">
-                  <Link href={chapterUrl(entry)}>Resume chapter {entry.number}</Link>
-                </Button>
+          {visible.map(entry => {
+            const view = entryView(entry);
+            const badge = view.kind === "next" ? "New chapter" : view.kind === "complete" ? "Completed" : view.kind === "checking" ? "Finished" : `${view.percent}%`;
+            const heading = view.kind === "next" ? `Chapter ${entry.number} complete` : view.kind === "complete" ? "All chapters read" : `Chapter ${entry.number}`;
+            return <article key={entry.novelId} className="flex h-full min-w-0 flex-col gap-4 rounded-[5px] border border-[#E2DBD0] bg-white p-5 dark:border-[#34323E] dark:bg-[#201F29]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#746D7D] dark:text-[#A8A3B5]">{heading}</span>
+                <span className="shrink-0 rounded-full bg-[#EEF4FF] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[#2E4BA8] dark:bg-[#1D2A47] dark:text-[#B6CCFF]">{badge}</span>
               </div>
-            </div>
-          </article>)}
+              <h3 className="line-clamp-2 font-[family-name:var(--font-newsreader)] text-[1.35rem] font-semibold leading-snug tracking-[-0.015em]">
+                <Link href={view.href ?? readerNovelPath(entry.slug)} className="rounded-[2px] transition-colors hover:text-[#3F52CE] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3F52CE] dark:hover:text-[#A9B9FF] dark:focus-visible:outline-[#93A5FF]">{entry.title}</Link>
+              </h3>
+              <div className="mt-auto space-y-4">
+                <progress className={progressClass} aria-label={`Reading progress for ${entry.title}`} value={view.percent} max={100} />
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EEE8DF] pt-3 dark:border-[#2C2A35]">
+                  <time dateTime={new Date(entry.updatedAt).toISOString()} className="text-xs text-[#746D7D] dark:text-[#A8A3B5]">Last read {formatDistanceToNow(entry.updatedAt, { addSuffix: true })}</time>
+                  {view.kind === "resume" || view.kind === "next" ? (
+                    <Button variant="editorial" size="sm" asChild className="shrink-0 px-3.5">
+                      <Link href={view.href}>{view.action}</Link>
+                    </Button>
+                  ) : view.kind === "checking" ? (
+                    <span role="status" className="text-xs font-medium text-[#746D7D] dark:text-[#A8A3B5]">Checking…</span>
+                  ) : (
+                    <CompletedBadge />
+                  )}
+                </div>
+              </div>
+            </article>;
+          })}
         </div>}
 
         {owner && guests.length > 0 && <p className="mt-5 text-sm leading-6 text-[#655F6D] dark:text-[#AAA5B7]">
@@ -243,12 +335,15 @@ export function ContinueReading({ owner, library = false, novelId, variant = "de
       {!isLibrary && <Link href="/library" className="flex items-center gap-2 text-sm font-medium underline">Your library <ArrowRight size={16} /></Link>}
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {entries.slice(0, 3).map(entry => <Link key={entry.novelId} href={chapterUrl(entry)}
-        className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:border-primary">
-        <span className="flex items-center gap-2 text-sm text-muted-foreground"><Bookmark size={16} />{place(entry)}</span>
-        <strong className="line-clamp-2 grow font-serif text-xl">{entry.title}</strong>
-        <progress className="h-1 w-full accent-indigo-500" aria-label={entry.title} value={entry.percent} max="100" />
-      </Link>)}
+      {entries.slice(0, 3).map(entry => {
+        const view = entryView(entry);
+        return <Link key={entry.novelId} href={view.href ?? readerNovelPath(entry.slug)}
+          className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-5 shadow-sm transition-colors hover:border-primary">
+          <span className="flex items-center gap-2 text-sm text-muted-foreground"><Bookmark size={16} />{view.status}</span>
+          <strong className="line-clamp-2 grow font-serif text-xl">{entry.title}</strong>
+          <progress className="h-1 w-full accent-indigo-500" aria-label={entry.title} value={view.percent} max="100" />
+        </Link>;
+      })}
     </div>
     {message && <p role="status" className="font-medium">{message}</p>}
     {owner && guests.length > 0 && <div className="space-y-3 rounded-xl border bg-card p-5">
